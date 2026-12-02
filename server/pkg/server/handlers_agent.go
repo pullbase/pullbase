@@ -135,28 +135,9 @@ func GetAgentToken(ctx context.Context) (*models.AgentToken, bool) {
 //	@Failure		500			{object}	apierrors.Error
 //	@Router			/servers/{serverID}/info [get]
 func (api *API) GetServerInfoHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication is optional for this endpoint (to support agent initialization)
-	// but if present, we enforce environment-level authorization
-	claims, _ := GetUserClaims(r.Context())
-
-	// If we have an Authorization header but invalid/expired token, check manually
+	serverID := chi.URLParam(r, "serverID")
 	authHeader := r.Header.Get("Authorization")
-	var authError error
-	if authHeader != "" && claims == nil {
-		// Token was provided but invalid - validate manually to give proper error
-		parts := strings.Split(authHeader, " ")
-		if len(parts) == 2 && strings.ToLower(parts[0]) == "bearer" {
-			_, authError = api.Auth.ValidateToken(parts[1])
-			if authError != nil {
-				writeAPIError(w, apierrors.Unauthorized("Invalid or expired token"))
-				return
-			}
-		}
-	}
-
-	chiCtx := chi.RouteContext(r.Context())
-	serverID := chiCtx.URLParam("serverID")
-	api.log().Debug("server info request received", "server_id", serverID, "authenticated", claims != nil)
+	api.log().Debug("server info request received", "server_id", serverID, "credentials", authHeader != "")
 
 	if serverID == "" {
 		api.log().Error("failed to extract serverID from URL", "path", r.URL.Path)
@@ -164,22 +145,20 @@ func (api *API) GetServerInfoHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// If authenticated and has environment scope, enforce environment-level authorization
-	if claims != nil && claims.EnvironmentID != nil {
-		isInEnvironment, err := api.Repo.IsServerInEnvironment(r.Context(), serverID, *claims.EnvironmentID)
-		if err != nil {
-			api.log().Error("failed to check server-environment relationship",
-				"username", claims.Username, "server_id", serverID, "environment_id", *claims.EnvironmentID, "error", err)
-			writeAPIError(w, apierrors.Internal("Failed to validate server access"))
+	// Credentials, when sent, must be valid for this server whatever the setting.
+	// Requests without credentials pass only while RequireServerInfoAuth is off.
+	switch {
+	case authHeader != "":
+		if err := api.checkServerInfoCredentials(r.Context(), authHeader, serverID); err != nil {
+			writeAPIError(w, err)
 			return
 		}
-
-		if !isInEnvironment {
-			api.log().Warn("user attempted to access server info not in their environment",
-				"username", claims.Username, "environment_id", *claims.EnvironmentID, "server_id", serverID)
-			writeAPIError(w, apierrors.Forbidden("Permission denied to access this server's information"))
-			return
-		}
+	case api.RequireServerInfoAuth:
+		writeAPIError(w, apierrors.Unauthorized("Agent token or environment-scoped token required"))
+		return
+	default:
+		api.log().Warn("anonymous server info requests are deprecated; configure the agent with credentials",
+			"server_id", serverID)
 	}
 
 	serverWithEnv, err := api.Repo.GetServerWithEnvironment(r.Context(), serverID)
@@ -209,6 +188,56 @@ func (api *API) GetServerInfoHandler(w http.ResponseWriter, r *http.Request) {
 
 	api.log().Debug("successfully retrieved server info", "server_id", serverID)
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// checkServerInfoCredentials accepts an active agent token issued for serverID, or a
+// JWT scoped to the environment that contains serverID. Credentials that do not
+// authenticate give 401; valid credentials for another scope give 403.
+func (api *API) checkServerInfoCredentials(ctx context.Context, authHeader, serverID string) *apierrors.Error {
+	parts := strings.Split(authHeader, " ")
+	if len(parts) != 2 || strings.ToLower(parts[0]) != "bearer" {
+		return apierrors.Unauthorized("Invalid Authorization header format (must be Bearer token)")
+	}
+	credential := parts[1]
+	denied := apierrors.Forbidden("Permission denied to access this server's information")
+
+	if token.ValidateTokenFormat(credential) {
+		agentToken, err := api.Repo.GetAgentTokenByHash(ctx, token.HashToken(credential))
+		if errors.Is(err, database.ErrNotFound) {
+			return apierrors.Unauthorized("Invalid or expired token")
+		}
+		if err != nil {
+			api.log().Error("failed to validate agent token", "server_id", serverID, "error", err)
+			return apierrors.Internal("Failed to validate token")
+		}
+		if agentToken.ServerID != serverID {
+			api.log().Warn("agent token used for another server's info",
+				"token_id", agentToken.ID, "token_server_id", agentToken.ServerID, "server_id", serverID)
+			return denied
+		}
+		return nil
+	}
+
+	claims, err := api.Auth.ValidateToken(credential)
+	if err != nil {
+		return apierrors.Unauthorized("Invalid or expired token")
+	}
+	if claims.EnvironmentID == nil {
+		api.log().Warn("token without environment scope used for server info", "username", claims.Username, "server_id", serverID)
+		return denied
+	}
+	isInEnvironment, err := api.Repo.IsServerInEnvironment(ctx, serverID, *claims.EnvironmentID)
+	if err != nil {
+		api.log().Error("failed to check server-environment relationship",
+			"username", claims.Username, "server_id", serverID, "environment_id", *claims.EnvironmentID, "error", err)
+		return apierrors.Internal("Failed to validate server access")
+	}
+	if !isInEnvironment {
+		api.log().Warn("user attempted to access server info not in their environment",
+			"username", claims.Username, "environment_id", *claims.EnvironmentID, "server_id", serverID)
+		return denied
+	}
+	return nil
 }
 
 // UpdateAgentStatusHandler handles incoming status updates from agents (JWT auth).

@@ -1188,6 +1188,72 @@ func TestAgentTokenAuthentication(t *testing.T) {
 	})
 }
 
+func TestGetServerInfoCredentials(t *testing.T) {
+	testutil.SkipIfShort(t)
+
+	ts := setupTestServer(t)
+	defer ts.Cleanup()
+
+	ctx := context.Background()
+	this := newRouteFixture(t, ts, "")
+	other := newRouteFixture(t, ts, "")
+
+	deactivated, err := token.GenerateToken()
+	require.NoError(t, err)
+	deactivatedToken, err := ts.Repo.CreateAgentToken(ctx, token.HashToken(deactivated), this.serverID, "deactivated", nil, nil)
+	require.NoError(t, err)
+	require.NoError(t, ts.Repo.DeactivateAgentToken(ctx, deactivatedToken.ID))
+
+	tests := []struct {
+		name          string
+		authorization string
+		wantOff       int // RequireServerInfoAuth off
+		wantOn        int // RequireServerInfoAuth on
+	}{
+		{"no credentials", "", http.StatusOK, http.StatusUnauthorized},
+		{"agent token of this server", "Bearer " + this.agentToken, http.StatusOK, http.StatusOK},
+		{"agent token of another server", "Bearer " + other.agentToken, http.StatusForbidden, http.StatusForbidden},
+		{"deactivated agent token", "Bearer " + deactivated, http.StatusUnauthorized, http.StatusUnauthorized},
+		{"environment token for this server", "Bearer " + loginForServer(t, ts, ts.Users["user"].Username, this.serverID), http.StatusOK, http.StatusOK},
+		{"environment token for another environment", "Bearer " + loginForServer(t, ts, ts.Users["user"].Username, other.serverID), http.StatusForbidden, http.StatusForbidden},
+		{"token without environment scope", "Bearer " + ts.Tokens["admin"], http.StatusForbidden, http.StatusForbidden},
+		{"invalid token", "Bearer not-a-valid-token", http.StatusUnauthorized, http.StatusUnauthorized},
+		{"not a bearer token", "Basic " + this.agentToken, http.StatusUnauthorized, http.StatusUnauthorized},
+	}
+
+	for _, required := range []bool{false, true} {
+		for _, tt := range tests {
+			t.Run(fmt.Sprintf("%s with RequireServerInfoAuth=%t", tt.name, required), func(t *testing.T) {
+				ts.API.RequireServerInfoAuth = required
+				want := tt.wantOff
+				if required {
+					want = tt.wantOn
+				}
+
+				req, _ := http.NewRequest("GET", ts.Server.URL+"/api/v1/serverinfo/"+this.serverID, nil)
+				if tt.authorization != "" {
+					req.Header.Set("Authorization", tt.authorization)
+				}
+				resp, err := ts.Server.Client().Do(req)
+				require.NoError(t, err, "Request failed")
+				defer resp.Body.Close()
+				body, _ := io.ReadAll(resp.Body)
+
+				require.Equal(t, want, resp.StatusCode, string(body))
+				if want != http.StatusOK {
+					assert.NotContains(t, string(body), "repo_url")
+					return
+				}
+				var info server.ServerInfoResponse
+				require.NoError(t, json.Unmarshal(body, &info))
+				assert.Equal(t, "https://github.com/example/"+this.name+".git", info.RepoURL)
+				assert.Equal(t, "main", info.Branch)
+				assert.Equal(t, "config.yaml", info.DeployPath)
+			})
+		}
+	}
+}
+
 func createServerViaAPI(t *testing.T, ts *testServer, serverID string, envID int64) {
 	body := strings.NewReader(fmt.Sprintf(`{"id":"%s","name":"%s","environment_id":%d}`, serverID, "API Server", envID))
 	req, err := http.NewRequest(http.MethodPost, ts.Server.URL+"/api/v1/servers", body)

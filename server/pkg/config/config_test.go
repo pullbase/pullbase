@@ -294,6 +294,33 @@ func TestApplyEnvOverridesEnvironment(t *testing.T) {
 	}
 }
 
+func TestApplyEnvOverridesRequireServerInfoAuth(t *testing.T) {
+	tests := []struct {
+		name     string
+		envValue string
+		initial  bool
+		want     bool
+	}{
+		{"unset keeps the default off", "", false, false},
+		{"true turns it on", "true", false, true},
+		{"false turns it off", "false", true, false},
+		{"invalid value keeps the config file value", "maybe", true, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("PULLBASE_REQUIRE_SERVERINFO_AUTH", tt.envValue)
+
+			config := &Config{RequireServerInfoAuth: tt.initial}
+			applyEnvOverrides(config)
+
+			if config.RequireServerInfoAuth != tt.want {
+				t.Errorf("RequireServerInfoAuth = %t, want %t", config.RequireServerInfoAuth, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoadConfigTLSFromEnv(t *testing.T) {
 	tempDir := t.TempDir()
 	configPath := filepath.Join(tempDir, "config.json")

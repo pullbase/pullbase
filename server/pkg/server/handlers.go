@@ -68,6 +68,7 @@ type API struct {
 	TokenProvider         InstallationTokenProvider
 	Notifications         *notifications.Service
 	Logger                *logging.Logger
+	RequireServerInfoAuth bool // reject server info requests that carry no credentials
 	gitTokenMu            sync.Mutex
 	gitTokenCooldownUntil map[string]time.Time
 	gitTokenBackoff       map[string]time.Duration

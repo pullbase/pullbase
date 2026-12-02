@@ -310,13 +310,14 @@ func main() {
 	webhookHandlers = server.NewWebhookHandlers(environmentMonitor, repo, logger)
 
 	api := &server.API{
-		Repo:             repo,
-		Auth:             authService,
-		RollbackHandlers: rollbackHandlers,
-		WebhookHandlers:  webhookHandlers,
-		TokenProvider:    installationTokenProvider,
-		Notifications:    notifications.NewService(),
-		Logger:           logger,
+		Repo:                  repo,
+		Auth:                  authService,
+		RollbackHandlers:      rollbackHandlers,
+		WebhookHandlers:       webhookHandlers,
+		TokenProvider:         installationTokenProvider,
+		Notifications:         notifications.NewService(),
+		Logger:                logger,
+		RequireServerInfoAuth: cfg.RequireServerInfoAuth,
 	}
 
 	adminCheckCtx, adminCheckCancel := context.WithTimeout(context.Background(), 5*time.Second)

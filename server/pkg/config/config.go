@@ -54,6 +54,10 @@ type Config struct {
 	Migrations struct {
 		Path string `json:"path"`
 	} `json:"migrations"`
+	// RequireServerInfoAuth makes GET /api/v1/serverinfo/{serverID} answer 401 to
+	// requests without agent credentials. Off by default, so agents that send none
+	// keep working.
+	RequireServerInfoAuth bool `json:"require_serverinfo_auth"`
 }
 
 // GitHubAppConfig holds configuration required to authenticate as a GitHub App.
@@ -232,6 +236,13 @@ func applyEnvOverrides(config *Config) {
 			origins[i] = strings.TrimSpace(o)
 		}
 		config.CORS.AllowedOrigins = origins
+	}
+	if requireStr := os.Getenv("PULLBASE_REQUIRE_SERVERINFO_AUTH"); requireStr != "" {
+		if enabled, err := strconv.ParseBool(requireStr); err == nil {
+			config.RequireServerInfoAuth = enabled
+		} else {
+			logging.Warn("invalid PULLBASE_REQUIRE_SERVERINFO_AUTH value, using config file value", "value", requireStr, "error", err)
+		}
 	}
 }
 
