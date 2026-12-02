@@ -78,6 +78,55 @@ func createHTTPClient(caCertPath string) (*http.Client, error) {
 	return client, nil
 }
 
+// fetchServerInfo gets the server's configuration from the central server. It sends
+// the agent token, or else a JWT from a login with username and password. Servers
+// without credential checks on this route answer an agent token with 401, so a 401
+// is retried once without credentials.
+func fetchServerInfo(client *http.Client, centralURL, serverID, agentToken, username, password string) (ServerInfo, error) {
+	var serverInfo ServerInfo
+	infoURL := fmt.Sprintf("%s/api/v1/serverinfo/%s", centralURL, serverID)
+
+	bearer := agentToken
+	if bearer == "" && username != "" && password != "" {
+		jwtToken, err := agent.Login(client, centralURL, serverID, username, password)
+		if err != nil {
+			log.Printf("WARN: Login failed, requesting server info without credentials: %v", err)
+		}
+		bearer = jwtToken
+	}
+
+	get := func(bearer string) (*http.Response, error) {
+		req, err := http.NewRequest(http.MethodGet, infoURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		return client.Do(req)
+	}
+
+	resp, err := get(bearer)
+	if err == nil && resp.StatusCode == http.StatusUnauthorized && bearer != "" {
+		resp.Body.Close()
+		log.Printf("WARN: Server rejected credentials for server info, retrying without credentials")
+		resp, err = get("")
+	}
+	if err != nil {
+		return serverInfo, fmt.Errorf("request to %s failed: %w", infoURL, err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return serverInfo, fmt.Errorf("status code %d", resp.StatusCode)
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&serverInfo); err != nil {
+		return serverInfo, fmt.Errorf("failed to decode server info: %w", err)
+	}
+	return serverInfo, nil
+}
+
 func main() {
 	dryRunFlag := flag.Bool("dry-run", false, "Run in dry-run mode: report what would change without applying")
 	versionFlag := flag.Bool("version", false, "Print version and exit")
@@ -156,20 +205,9 @@ func main() {
 	}
 
 	// Fetch config source from central server
-	infoURL := fmt.Sprintf("%s/api/v1/serverinfo/%s", centralURL, serverID)
-	resp, err := httpClient.Get(infoURL)
+	serverInfo, err := fetchServerInfo(httpClient, centralURL, serverID, agentToken, agentUsername, agentPassword)
 	if err != nil {
-		log.Fatalf("Failed to fetch server info from %s: %v", infoURL, err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		log.Fatalf("Failed to fetch server info: status code %d", resp.StatusCode)
-	}
-
-	var serverInfo ServerInfo
-	if err := json.NewDecoder(resp.Body).Decode(&serverInfo); err != nil {
-		log.Fatalf("Failed to decode server info: %v", err)
+		log.Fatalf("Failed to fetch server info: %v", err)
 	}
 
 	log.Printf("Received server info: repo=%s, branch=%s, path=%s, target_commit=%s",

@@ -206,52 +206,62 @@ func createHTTPClient(caCertPath string) (*http.Client, error) {
 
 // login attempts to authenticate with the central server and stores the JWT.
 func (a *Agent) login() error {
-	log.Printf("Attempting login to %s as user '%s' for server '%s'...", a.CentralURL, a.agentUsername, a.ServerID)
+	jwtToken, err := Login(a.httpClient, a.CentralURL, a.ServerID, a.agentUsername, a.agentPassword)
+	if err != nil {
+		return err
+	}
+	a.jwtToken = jwtToken
+	return nil
+}
 
-	loginURL := fmt.Sprintf("%s/api/v1/auth/login", a.CentralURL)
+// Login authenticates with the central server for serverID and returns a JWT
+// scoped to that server's environment.
+func Login(client *http.Client, centralURL, serverID, username, password string) (string, error) {
+	log.Printf("Attempting login to %s as user '%s' for server '%s'...", centralURL, username, serverID)
+
+	loginURL := fmt.Sprintf("%s/api/v1/auth/login", centralURL)
 
 	payload := map[string]interface{}{
-		"username":  a.agentUsername,
-		"password":  a.agentPassword,
-		"server_id": a.ServerID, // Keep for backward compatibility during transition
+		"username":  username,
+		"password":  password,
+		"server_id": serverID, // Keep for backward compatibility during transition
 	}
 	jsonPayload, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("failed to marshal login payload: %w", err)
+		return "", fmt.Errorf("failed to marshal login payload: %w", err)
 	}
 
 	req, err := http.NewRequest("POST", loginURL, bytes.NewBuffer(jsonPayload))
 	if err != nil {
-		return fmt.Errorf("failed to create login request: %w", err)
+		return "", fmt.Errorf("failed to create login request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := a.httpClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		log.Printf("WARN: Login request failed: %v", err)
-		return fmt.Errorf("login request failed: %w", err)
+		return "", fmt.Errorf("login request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		log.Printf("ERROR: Login failed with status code %d", resp.StatusCode)
-		return fmt.Errorf("login failed with status code %d", resp.StatusCode)
+		return "", fmt.Errorf("login failed with status code %d", resp.StatusCode)
 	}
 
 	var loginResp LoginResponse
 	if err := json.NewDecoder(resp.Body).Decode(&loginResp); err != nil {
 		log.Printf("ERROR: Failed to decode login response: %v", err)
-		return fmt.Errorf("failed to decode login response: %w", err)
+		return "", fmt.Errorf("failed to decode login response: %w", err)
 	}
 
 	if loginResp.AccessToken == "" {
 		log.Printf("ERROR: Login response did not contain access token")
-		return fmt.Errorf("login response missing access token")
+		return "", fmt.Errorf("login response missing access token")
 	}
 
-	a.jwtToken = loginResp.AccessToken
-	log.Printf("Successfully logged in and obtained JWT token for server %s.", a.ServerID)
-	return nil
+	log.Printf("Successfully logged in and obtained JWT token for server %s.", serverID)
+	return loginResp.AccessToken, nil
 }
 
 // doAuthenticatedRequest performs an HTTP request, handling potential 401 errors by attempting re-login.
