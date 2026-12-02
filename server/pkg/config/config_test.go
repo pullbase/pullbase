@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -301,7 +302,7 @@ func TestApplyEnvOverridesRequireServerInfoAuth(t *testing.T) {
 		initial  bool
 		want     bool
 	}{
-		{"unset keeps the default off", "", false, false},
+		{"unset keeps the config file value", "", true, true},
 		{"true turns it on", "true", false, true},
 		{"false turns it off", "false", true, false},
 		{"invalid value keeps the config file value", "maybe", true, true},
@@ -319,6 +320,59 @@ func TestApplyEnvOverridesRequireServerInfoAuth(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLoadConfigRequireServerInfoAuthDefault(t *testing.T) {
+	t.Setenv("PULLBASE_REQUIRE_SERVERINFO_AUTH", "")
+
+	const base = `"server": {"port": 8080, "host": "0.0.0.0"},
+		"jwt": {"secret": "test-secret", "expiry_hours": 24},
+		"git": {"clone_path": "/tmp/git", "poll_interval_seconds": 60, "enabled": false},
+		"migrations": {"path": "file://migrations"}`
+
+	tests := []struct {
+		name       string
+		configJSON string
+		want       bool
+	}{
+		{"config file without the field turns it on", "{" + base + "}", true},
+		{"config file can turn it off", `{"require_serverinfo_auth": false, ` + base + "}", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			configPath := filepath.Join(t.TempDir(), "config.json")
+			if err := os.WriteFile(configPath, []byte(tt.configJSON), 0o600); err != nil {
+				t.Fatalf("failed to write config: %v", err)
+			}
+
+			config, err := LoadConfig(configPath)
+			if err != nil {
+				t.Fatalf("LoadConfig failed: %v", err)
+			}
+			if config.RequireServerInfoAuth != tt.want {
+				t.Errorf("RequireServerInfoAuth = %t, want %t", config.RequireServerInfoAuth, tt.want)
+			}
+		})
+	}
+
+	t.Run("new default config file turns it on", func(t *testing.T) {
+		configPath := filepath.Join(t.TempDir(), "config.json")
+		if err := CreateDefaultConfig(configPath); err != nil {
+			t.Fatalf("CreateDefaultConfig failed: %v", err)
+		}
+		data, err := os.ReadFile(configPath)
+		if err != nil {
+			t.Fatalf("failed to read config: %v", err)
+		}
+		var config Config
+		if err := json.Unmarshal(data, &config); err != nil {
+			t.Fatalf("failed to parse config: %v", err)
+		}
+		if !config.RequireServerInfoAuth {
+			t.Error("RequireServerInfoAuth = false, want true")
+		}
+	})
 }
 
 func TestLoadConfigTLSFromEnv(t *testing.T) {

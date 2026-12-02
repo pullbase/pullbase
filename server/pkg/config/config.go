@@ -55,8 +55,8 @@ type Config struct {
 		Path string `json:"path"`
 	} `json:"migrations"`
 	// RequireServerInfoAuth makes GET /api/v1/serverinfo/{serverID} answer 401 to
-	// requests without agent credentials. Off by default, so agents that send none
-	// keep working.
+	// requests without agent credentials. On by default. Set it to false only while
+	// you upgrade agents that send no credentials.
 	RequireServerInfoAuth bool `json:"require_serverinfo_auth"`
 }
 
@@ -87,7 +87,8 @@ func LoadConfig(path string) (*Config, error) {
 		return nil, fmt.Errorf("error reading config file: %w", err)
 	}
 
-	var config Config
+	// Fields missing from the file keep these defaults.
+	config := Config{RequireServerInfoAuth: true}
 	if err := json.Unmarshal(file, &config); err != nil {
 		return nil, fmt.Errorf("error parsing config file: %w", err)
 	}
@@ -395,6 +396,8 @@ func CreateDefaultConfig(path string) error {
 	config.Bootstrap.SecretFile = "bootstrap-admin-secret.txt"
 
 	config.Migrations.Path = "file://migrations"
+
+	config.RequireServerInfoAuth = true
 
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {

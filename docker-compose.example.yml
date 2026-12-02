@@ -42,6 +42,9 @@ services:
       # Logging
       PULLBASE_LOG_FORMAT: json
       PULLBASE_LOG_LEVEL: info
+      # Agent start-up: server info needs agent credentials (default true).
+      # Set to "false" only while you upgrade agents older than v0.1.2.
+      # PULLBASE_REQUIRE_SERVERINFO_AUTH: "false"
       # GitHub App (optional - for private repos)
       # PULLBASE_GITHUB_APP_ID: ${PULLBASE_GITHUB_APP_ID}
       # PULLBASE_GITHUB_APP_PRIVATE_KEY_PATH: /config/github-app.pem
