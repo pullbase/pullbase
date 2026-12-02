@@ -278,6 +278,53 @@ func requireRole(r *http.Request, allowedRoles ...string) (*auth.Claims, bool) {
 	return claims, false
 }
 
+// requireRoles returns middleware that lets a request through only when its token
+// has one of the given roles. Environment-scoped tokens come from agent logins, so
+// they never pass.
+func requireRoles(roles ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims, ok := GetUserClaims(r.Context())
+			if !ok || claims.EnvironmentID != nil || !slices.Contains(roles, claims.Role) {
+				writeAPIError(w, apierrors.Forbidden("Permission denied"))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// requireRolesToWrite returns middleware that lets GET and HEAD requests through
+// and applies requireRoles to every other method.
+func requireRolesToWrite(roles ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		write := requireRoles(roles...)(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				next.ServeHTTP(w, r)
+				return
+			}
+			write.ServeHTTP(w, r)
+		})
+	}
+}
+
+// requireEnvironmentScopeOrRoles returns middleware that lets environment-scoped
+// tokens through and applies requireRoles to all other tokens. The handler must
+// check that the target belongs to the token's environment.
+func requireEnvironmentScopeOrRoles(roles ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		other := requireRoles(roles...)(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if claims, ok := GetUserClaims(r.Context()); ok && claims.EnvironmentID != nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			other.ServeHTTP(w, r)
+		})
+	}
+}
+
 // RecordAuditLog persists an audit log entry capturing user actions.
 func (api *API) RecordAuditLog(r *http.Request, action, resourceType, resourceID string, details interface{}) {
 	if api == nil || api.Repo == nil || r == nil {

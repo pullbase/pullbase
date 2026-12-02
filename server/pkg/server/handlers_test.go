@@ -19,7 +19,10 @@ import (
 	chi "github.com/go-chi/chi/v5"
 	"github.com/pullbase/pullbase/server/pkg/auth"
 	"github.com/pullbase/pullbase/server/pkg/database"
+	"github.com/pullbase/pullbase/server/pkg/logging"
 	"github.com/pullbase/pullbase/server/pkg/models"
+	"github.com/pullbase/pullbase/server/pkg/notifications"
+	"github.com/pullbase/pullbase/server/pkg/rollback"
 	server "github.com/pullbase/pullbase/server/pkg/server"
 	"github.com/pullbase/pullbase/server/pkg/testutil"
 	"github.com/pullbase/pullbase/server/pkg/token"
@@ -35,6 +38,17 @@ type testServer struct {
 	Tokens  map[string]string       // Map role to JWT token
 	Router  chi.Router              // Store the router
 	Cleanup func()
+}
+
+// stubGitMonitor reports every commit as present, so rollbacks can start without Git access.
+type stubGitMonitor struct{}
+
+func (stubGitMonitor) CommitExists(ctx context.Context, repoURL, commit string) (bool, error) {
+	return true, nil
+}
+
+func (stubGitMonitor) CheckoutCommit(ctx context.Context, repoURL, commit string) error {
+	return nil
 }
 
 // setupTestServer initializes a test database, API, and HTTP test server.
@@ -89,9 +103,13 @@ func setupTestServer(t *testing.T) *testServer {
 		t.Fatalf("Failed to create auth service: %v", err)
 	}
 
+	logger := logging.NewLogger(logging.Options{Format: "text", Output: io.Discard})
 	api := &server.API{
-		Repo: repo,
-		Auth: authService,
+		Repo:             repo,
+		Auth:             authService,
+		WebhookHandlers:  server.NewWebhookHandlers(nil, repo, logger),
+		RollbackHandlers: server.NewRollbackHandlers(rollback.NewService(repo, stubGitMonitor{}, logger)),
+		Notifications:    notifications.NewService(),
 	}
 
 	corsConfig := server.CORSConfig{

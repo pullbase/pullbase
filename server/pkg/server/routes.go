@@ -13,6 +13,7 @@ import (
 
 	_ "github.com/pullbase/pullbase/server/docs"
 	"github.com/pullbase/pullbase/server/pkg/auth"
+	"github.com/pullbase/pullbase/server/pkg/models"
 )
 
 // CORSConfig holds CORS-related configuration for the server.
@@ -107,23 +108,41 @@ func SetupRoutes(api *API, authService *auth.Service, corsConfig CORSConfig) *ch
 		})
 	})
 
-	// Protected routes (require JWT)
+	adminOnly := requireRoles(models.RoleAdmin)
+	adminOrUser := requireRoles(models.RoleAdmin, models.RoleUser)
+	allRoles := requireRoles(models.RoleAdmin, models.RoleUser, models.RoleViewer)
+
+	// JWT routes outside the management rules below
 	r.Group(func(r chi.Router) {
 		r.Use(AuthMiddleware(authService))
 
-		// User info
+		// User info: any valid token
 		r.Get("/api/v1/auth/me", api.GetCurrentUserHandler)
 
-		// User management
-		r.Get("/api/v1/users", api.ListUsersHandler)
-		r.Post("/api/v1/users", api.CreateUserHandler)
-		r.Delete("/api/v1/users/{userID}", api.DeleteUserHandler)
+		// Legacy agent status reporting: an environment-scoped token (the handler
+		// checks that the server is in that environment), or admin/user
+		r.With(requireEnvironmentScopeOrRoles(models.RoleAdmin, models.RoleUser)).
+			Put("/api/v1/servers/{serverID}/status", api.UpdateAgentStatusHandler)
 
-		// Config validation
-		r.Post("/api/v1/validate-config", api.ValidateConfigHandler)
+		// Config validation changes nothing, so viewers may use it too
+		r.With(allRoles).Post("/api/v1/validate-config", api.ValidateConfigHandler)
+	})
+
+	// Management routes (require JWT). Environment-scoped tokens never pass.
+	// By default, GET and HEAD need admin/user/viewer and every other method needs
+	// admin/user. Routes with r.With(...) need a stricter role.
+	r.Group(func(r chi.Router) {
+		r.Use(AuthMiddleware(authService))
+		r.Use(allRoles)
+		r.Use(requireRolesToWrite(models.RoleAdmin, models.RoleUser))
+
+		// User management
+		r.With(adminOnly).Get("/api/v1/users", api.ListUsersHandler)
+		r.With(adminOnly).Post("/api/v1/users", api.CreateUserHandler)
+		r.With(adminOnly).Delete("/api/v1/users/{userID}", api.DeleteUserHandler)
 
 		// Token expiration warnings
-		r.Get("/api/v1/tokens/expiring", api.GetExpiringTokensHandler)
+		r.With(adminOrUser).Get("/api/v1/tokens/expiring", api.GetExpiringTokensHandler)
 
 		// Server CRUD
 		r.Route("/api/v1/servers", func(r chi.Router) {
@@ -134,17 +153,16 @@ func SetupRoutes(api *API, authService *auth.Service, corsConfig CORSConfig) *ch
 			r.Delete("/{serverID}", api.DeleteServerHandler)
 			r.Post("/{serverID}/toggle-auto-reconcile", api.ToggleAutoReconcileHandler)
 
-			// Agent status reporting
-			r.Put("/{serverID}/status", api.UpdateAgentStatusHandler)
+			// Agent status history
 			r.Get("/{serverID}/status/history", api.GetServerStatusHistoryHandler)
 			r.Get("/{serverID}/drift", api.GetServerDriftHandler)
 
 			// Agent token management
-			r.Get("/{serverID}/tokens", api.ListServerTokensHandler)
+			r.With(adminOrUser).Get("/{serverID}/tokens", api.ListServerTokensHandler)
 			r.Post("/{serverID}/tokens", api.CreateServerTokenHandler)
 			r.Delete("/{serverID}/tokens/{tokenID}", api.DeactivateServerTokenHandler)
-			r.Get("/{serverID}/install", api.GetServerInstallInstructionsHandler)
-			r.Get("/{serverID}/install-script", api.GetServerInstallScriptHandler)
+			r.With(adminOrUser).Get("/{serverID}/install", api.GetServerInstallInstructionsHandler)
+			r.With(adminOrUser).Get("/{serverID}/install-script", api.GetServerInstallScriptHandler)
 		})
 
 		// Environment CRUD and Rollback endpoints
