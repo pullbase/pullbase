@@ -1,0 +1,7 @@
+{
+  "name": "public-pullbase-website",
+  "private": true,
+  "scripts": {
+    "build": "exit 0"
+  }
+}
