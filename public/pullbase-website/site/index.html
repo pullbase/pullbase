@@ -58,15 +58,14 @@ h1 em{font-style:italic;color:var(--red)}
 @keyframes blink{50%{opacity:0}}
 .lede{margin-top:34px;max-width:34em;font-size:1.18rem;color:#2c2924}
 
-/* the listing */
-.ls{margin-top:56px;border-top:1px solid var(--rule);padding-top:22px}
-.ls .m.p{margin-bottom:8px}.ls .m.p b{font-weight:500}
-.row{display:grid;grid-template-columns:17ch 15ch 1fr;gap:0 2ch;padding:5px 0;font-family:var(--mono);font-size:13.5px;line-height:1.6;text-decoration:none;color:var(--ink)}
-.row .n{font-weight:500}
-.row:hover{background:var(--ink);color:var(--paper)}
-.row:hover .dim{color:#bdb6a4}
-.soon{border:1px dashed var(--soft);padding:0 7px;font-size:11.5px}
-.row:hover .soon{border-color:#bdb6a4}
+/* products label */
+.products-label{border-top:1px solid var(--rule);padding-top:22px;margin-bottom:0}
+.products-label b{color:var(--ink);font-weight:500}
+#kontinuo{border-top:0;padding-top:30px}
+.soon{display:inline-block;border:1px dashed var(--soft);padding:0 7px;font-size:11.5px;font-family:var(--mono);letter-spacing:0}
+h2 .soon{margin-left:.35em;vertical-align:.45em}
+h2 a.pname{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.12em;text-decoration-color:var(--red);padding:0 .04em;margin:0 -.04em}
+h2 a.pname:hover{background:var(--ink);color:var(--paper);text-decoration:none}
 
 /* notes */
 .note{display:grid;grid-template-columns:240px 1fr;gap:0 48px;padding:52px 0;border-top:1px solid var(--rule)}
@@ -105,11 +104,10 @@ footer a:hover{background:#d9d3c3;color:var(--ink)}
 @media (max-width:820px){
  html{font-size:18px}.wrap{padding:0 22px}
  .note{grid-template-columns:minmax(0,1fr);gap:0;padding:38px 0}
+ #kontinuo{padding-top:22px}
  .margin{display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline;margin-bottom:14px}.margin b{display:inline}
  .sketch{max-width:190px;flex-basis:100%;margin-top:10px}
  header nav{gap:16px}header nav a:nth-child(n+4){display:none}
- .row{grid-template-columns:1fr;gap:0;padding:8px 0}.row .dim:nth-of-type(1){display:none}
- .row .n{display:block}
  .kv{grid-template-columns:1fr}.kv dt{border-bottom:0;padding-bottom:0}
 }
 @media (prefers-reduced-motion:reduce){.cursor{animation:none}.sketch path,.sketch circle{stroke-dashoffset:0;animation:none!important}.sketch text{opacity:1;transition:none}}
@@ -128,14 +126,9 @@ footer a:hover{background:#d9d3c3;color:var(--ink)}
   <h1>We build tools for people who <em>ship.</em><span class="cursor" aria-hidden="true"></span></h1>
   <p class="lede">Pullbase is a small software company in England. We make AI and DevOps tools, some of them open source, and we write technical documentation for other people’s products.</p>
 
-  <div class="ls">
-    <p class="m dim p">$ <b style="color:var(--ink)">ls products/</b></p>
-    <a class="row" href="#kontinuo"><span class="n">kontinuo/</span><span class="dim">free to use</span><span class="dim">hands work from one coding agent to the next</span></a>
-    <a class="row" href="#agent"><span class="n">pullbase-agent/</span><span class="dim">Apache 2.0</span><span class="dim">GitOps for Linux servers</span></a>
-    <a class="row" href="#tandem"><span class="n">tandem/</span><span class="dim"><span class="soon">coming soon</span></span><span class="dim">a coding-agent harness</span></a>
-  </div>
 </section>
 
+<p class="m dim products-label" id="products">$ <b>ls products/</b></p>
 <section class="note" id="kontinuo">
   <div class="margin"><b>kontinuo/</b>5 Dec 2026 · 0.3
     <svg class="sketch" viewBox="0 0 240 130" aria-hidden="true">
@@ -149,7 +142,7 @@ footer a:hover{background:#d9d3c3;color:var(--ink)}
     </svg>
   </div>
   <div class="body">
-    <h2>Kontinuo</h2>
+    <h2><a class="pname" href="https://kontinuo.dev">Kontinuo</a></h2>
     <p>You hit the limit in one coding agent and open another. Then you explain the whole job again. Kontinuo saves a short note when the first agent stops, so the next one knows where to start.</p>
     <p>The note is about 1,000 characters: the task, where it stopped, what changed since, what’s next, what you parked. It stays on your computer. Kontinuo runs no server and calls no AI model.</p>
     <dl class="kv">
@@ -178,7 +171,7 @@ footer a:hover{background:#d9d3c3;color:var(--ink)}
     </svg>
   </div>
   <div class="body">
-    <h2>Pullbase Agent</h2>
+    <h2><a class="pname" href="https://github.com/pullbase/pullbase">Pullbase Agent</a></h2>
     <p>GitOps for ordinary Linux servers. Write down the packages, services and files you want in YAML, commit it, and an agent on each server pulls it and makes the machine match.</p>
     <p>If someone changes a box by hand, the agent notices and puts it back. To undo a change, point at an earlier commit. Nothing connects in to your servers, so there is no inbound SSH to manage.</p>
     <dl class="kv">
@@ -202,7 +195,7 @@ footer a:hover{background:#d9d3c3;color:var(--ink)}
     </svg>
   </div>
   <div class="body">
-    <h2>Tandem</h2>
+    <h2>Tandem <span class="soon">coming soon</span></h2>
     <p>Our take on agent harnesses: the program that drives a coding agent. It’s built on Vercel’s open-source fx harness, and it starts in poteto mode by default. It’s an experiment, so we’ll say more once it works.</p>
     <dl class="kv"><dt>status</dt><dd>coming soon</dd><dt>built on</dt><dd><a href="https://fx.sh" style="font-family:inherit">fx</a>, by Vercel Labs</dd></dl>
   </div>
