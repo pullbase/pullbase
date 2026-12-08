@@ -61,11 +61,19 @@ h1 em{font-style:italic;color:var(--red)}
 /* products label */
 .products-label{border-top:1px solid var(--rule);padding-top:22px;margin-bottom:0}
 .products-label b{color:var(--ink);font-weight:500}
-#kontinuo{border-top:0;padding-top:30px}
 .soon{display:inline-block;border:1px dashed var(--soft);padding:0 7px;font-size:11.5px;font-family:var(--mono);letter-spacing:0}
 h2 .soon{margin-left:.35em;vertical-align:.45em}
 h2 a.pname{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.12em;text-decoration-color:var(--red);padding:0 .04em;margin:0 -.04em}
 h2 a.pname:hover{background:var(--ink);color:var(--paper);text-decoration:none}
+
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:26px;padding-bottom:64px}
+.card{border:1px solid var(--rule);padding:26px 26px 28px;display:flex;flex-direction:column;scroll-margin-top:24px}
+.card .tag{margin-bottom:18px}
+.card h2{font-size:clamp(28px,2.6vw,36px);margin-bottom:8px}
+.card h2 .soon{font-size:11.5px;vertical-align:.55em}
+.card .lic{font-size:12px;color:var(--soft);margin-bottom:18px}
+.card .desc{font-size:1rem;line-height:1.5;margin-bottom:22px}
+.card .links{margin-top:auto}
 
 /* notes */
 .note{display:grid;grid-template-columns:240px 1fr;gap:0 48px;padding:52px 0;border-top:1px solid var(--rule)}
@@ -101,10 +109,10 @@ footer p{max-width:50ch}
 footer .m{color:#a9a392}
 footer a:hover{background:#d9d3c3;color:var(--ink)}
 
+@media (max-width:900px){.cards{grid-template-columns:minmax(0,1fr);gap:18px;padding-bottom:48px}}
 @media (max-width:820px){
  html{font-size:18px}.wrap{padding:0 22px}
  .note{grid-template-columns:minmax(0,1fr);gap:0;padding:38px 0}
- #kontinuo{padding-top:22px}
  .margin{display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline;margin-bottom:14px}.margin b{display:inline}
  .sketch{max-width:190px;flex-basis:100%;margin-top:10px}
  header nav{gap:16px}header nav a:nth-child(n+4){display:none}
@@ -129,77 +137,30 @@ footer a:hover{background:#d9d3c3;color:var(--ink)}
 </section>
 
 <p class="m dim products-label" id="products">$ <b>ls products/</b></p>
-<section class="note" id="kontinuo">
-  <div class="margin"><b>kontinuo/</b>5 Dec 2026 · 0.3
-    <svg class="sketch" viewBox="0 0 240 130" aria-hidden="true">
-      <path pathLength="1" style="--i:0" d="M12 40 C12 34 14 30 22 30 L78 29 C86 29 90 33 90 40 L91 88 C91 95 87 99 80 99 L22 100 C15 100 11 96 12 90 Z"/>
-      <path pathLength="1" style="--i:1" d="M24 46 L76 45 M24 58 L62 59 M24 70 L70 70"/>
-      <path pathLength="1" style="--i:2" d="M150 40 C150 34 153 30 160 30 L216 31 C223 31 228 35 228 41 L227 89 C227 96 223 100 216 100 L160 99 C153 99 149 95 150 89 Z"/>
-      <path pathLength="1" style="--i:3" d="M162 46 L214 45 M162 58 L200 59 M162 70 L208 70"/>
-      <path pathLength="1" style="--i:4" d="M96 66 C108 46 132 46 144 62 M137 53 L145 63 L133 67"/>
-      <path class="red" pathLength="1" style="--i:5" d="M108 14 L130 14 L137 21 L137 36 L108 36 Z M130 14 L130 21 L137 21 M114 24 L126 24 M114 30 L124 30"/>
-      <text x="14" y="120">stopped</text><text x="150" y="120">keeps going</text>
-    </svg>
-  </div>
-  <div class="body">
+<div class="cards">
+  <article class="card" id="kontinuo">
+    <p class="tag m dim">kontinuo/ <span>· 0.3</span></p>
     <h2><a class="pname" href="https://kontinuo.dev">Kontinuo</a></h2>
-    <p>You hit the limit in one coding agent and open another. Then you explain the whole job again. Kontinuo saves a short note when the first agent stops, so the next one knows where to start.</p>
-    <p>The note is about 1,000 characters: the task, where it stopped, what changed since, what’s next, what you parked. It stays on your computer. Kontinuo runs no server and calls no AI model.</p>
-    <dl class="kv">
-      <dt>runs on</dt><dd>macOS, Linux, Windows (new in 0.3)</dd>
-      <dt>agents</dt><dd>Claude Code, Codex, Amp, Antigravity CLI. Claude Desktop gets the tools.</dd>
-      <dt>licence</dt><dd>Kontinuo Binary License. Free to use. The note schema is Apache 2.0.</dd>
-    </dl>
-    <div class="cmd"><span>$ </span>curl -fsSL https://kontinuo.dev/install | sh
-<span>PS&gt; </span>irm https://kontinuo.dev/install.ps1 | iex</div>
+    <p class="lic m">Kontinuo Binary License · free to use</p>
+    <p class="desc">You hit the limit in one coding agent and open another. Then you explain the whole job again. Kontinuo saves a short note when the first agent stops, so the next one knows where to start.</p>
     <div class="links m"><a href="https://kontinuo.dev">kontinuo.dev</a><a href="https://kontinuo.dev/blog/kontinuo-0-3/">the 0.3 note</a></div>
-  </div>
-</section>
+  </article>
 
-<section class="note" id="agent">
-  <div class="margin"><b>pullbase-agent/</b>Open source
-    <svg class="sketch" viewBox="0 0 240 150" aria-hidden="true">
-      <path pathLength="1" style="--i:0" d="M14 22 C70 20 150 24 226 21"/>
-      <circle pathLength="1" style="--i:1" cx="48" cy="22" r="6"/><circle pathLength="1" style="--i:2" cx="112" cy="22" r="6"/><circle class="red" pathLength="1" style="--i:3" cx="178" cy="22" r="6"/>
-      <path pathLength="1" style="--i:3" d="M14 98 C14 94 17 92 22 92 L64 91 C69 91 72 94 72 99 L72 124 C72 128 69 131 64 131 L22 132 C17 132 14 129 14 124 Z M22 102 L60 102 M22 112 L50 112"/>
-      <path pathLength="1" style="--i:4" d="M88 98 C88 94 91 92 96 92 L138 91 C143 91 146 94 146 99 L146 124 C146 128 143 131 138 131 L96 132 C91 132 88 129 88 124 Z M96 102 L134 102 M96 112 L124 112"/>
-      <path pathLength="1" style="--i:5" d="M162 98 C162 94 165 92 170 92 L212 91 C217 91 220 94 220 99 L220 124 C220 128 217 131 212 131 L170 132 C165 132 162 129 162 124 Z M170 102 L208 102 M170 112 L198 112"/>
-      <path class="red" pathLength="1" style="--i:6" d="M43 86 C41 66 46 50 47 33 M41 41 L47 31 L53 41"/>
-      <path class="red" pathLength="1" style="--i:7" d="M117 86 C117 66 114 50 113 33 M107 41 L113 31 L119 41"/>
-      <path class="red" pathLength="1" style="--i:8" d="M191 86 C189 68 186 52 180 33 M177 44 L179 31 L189 38"/>
-      <text x="124" y="66">pull</text>
-    </svg>
-  </div>
-  <div class="body">
+  <article class="card" id="agent">
+    <p class="tag m dim">pullbase-agent/ <span>· open source</span></p>
     <h2><a class="pname" href="https://github.com/pullbase/pullbase">Pullbase Agent</a></h2>
-    <p>GitOps for ordinary Linux servers. Write down the packages, services and files you want in YAML, commit it, and an agent on each server pulls it and makes the machine match.</p>
-    <p>If someone changes a box by hand, the agent notices and puts it back. To undo a change, point at an earlier commit. Nothing connects in to your servers, so there is no inbound SSH to manage.</p>
-    <dl class="kv">
-      <dt>distros</dt><dd>Ubuntu, Debian, RHEL, Rocky, Fedora, Alpine</dd>
-      <dt>written in</dt><dd>Go</dd>
-      <dt>licence</dt><dd>Apache 2.0</dd>
-    </dl>
-    <p class="fine">Pullbase Limited is the company. Pullbase Agent is one of the things it makes. Same name, different thing.</p>
+    <p class="lic m">Apache 2.0 · written in Go</p>
+    <p class="desc">GitOps for ordinary Linux servers. Write down the packages, services and files you want in YAML, commit it, and an agent on each server pulls it and makes the machine match.</p>
     <div class="links m"><a href="https://github.com/pullbase/pullbase">source</a><a href="https://docs.pullbase.io">docs</a></div>
-  </div>
-</section>
+  </article>
 
-<section class="note" id="tandem">
-  <div class="margin"><b>tandem/</b>On the bench
-    <svg class="sketch" viewBox="0 0 240 140" aria-hidden="true">
-      <path pathLength="1" style="--i:0" d="M30 100 C30 82 44 68 62 68 C80 68 94 83 93 101 C92 119 78 132 61 132 C43 132 29 118 31 100 C31 98 32 96 34 94"/>
-      <path pathLength="1" style="--i:1" d="M150 100 C150 82 164 68 182 68 C200 68 214 83 213 101 C212 119 198 132 181 132 C163 132 149 118 151 100 C151 98 152 96 154 94"/>
-      <path pathLength="1" style="--i:2" d="M62 100 L96 56 L168 56 L182 100 M96 56 L118 100 L62 100 M118 100 L146 56"/>
-      <path pathLength="1" style="--i:3" d="M168 56 L174 38 L190 34 M96 56 L92 44 L108 44 M140 56 L138 44 L154 44"/>
-      <text x="96" y="20">soon</text>
-    </svg>
-  </div>
-  <div class="body">
+  <article class="card" id="tandem">
+    <p class="tag m dim">tandem/ <span>· on the bench</span></p>
     <h2>Tandem <span class="soon">coming soon</span></h2>
-    <p>Our take on agent harnesses: the program that drives a coding agent. It’s built on Vercel’s open-source fx harness, and it starts in poteto mode by default. It’s an experiment, so we’ll say more once it works.</p>
-    <dl class="kv"><dt>status</dt><dd>coming soon</dd><dt>built on</dt><dd><a href="https://fx.sh" style="font-family:inherit">fx</a>, by Vercel Labs</dd></dl>
-  </div>
-</section>
+    <p class="lic m">Built on <a href="https://fx.sh">fx</a>, Vercel Labs’ open-source harness</p>
+    <p class="desc">Our take on agent harnesses: the program that drives a coding agent. It starts in poteto mode by default. It’s an experiment, so we’ll say more once it works.</p>
+  </article>
+</div>
 
 <section class="note" id="writing">
   <div class="margin"><b>writing.txt</b>For hire</div>
