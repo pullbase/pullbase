@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pullbase Limited: tools for people who ship</title>
+<meta name="description" content="Pullbase is a small software company in England. We build AI and DevOps tools, in the open where we can, and write technical documentation.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="canonical" href="https://pullbase.io/">
+<meta name="theme-color" content="#f3eee2">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pullbase">
+<meta property="og:title" content="Pullbase Limited: tools for people who ship">
+<meta property="og:description" content="A small software company in England. AI and DevOps tools, some of them open source, and technical documentation.">
+<meta property="og:url" content="https://pullbase.io/">
+<meta property="og:image" content="https://pullbase.io/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pullbase. We build tools for people who ship.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Pullbase Limited: tools for people who ship">
+<meta name="twitter:description" content="A small software company in England. AI and DevOps tools, some of them open source, and technical documentation.">
+<meta name="twitter:image" content="https://pullbase.io/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Pullbase","legalName":"Pullbase Limited","url":"https://pullbase.io/","logo":"https://pullbase.io/logo-nav-dark.svg","email":"team@pullbase.io","sameAs":["https://github.com/pullbase","https://x.com/pullbase","https://www.linkedin.com/company/pullbase"]}</script>
+<style>
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/jetbrains-mono-normal-400.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/jetbrains-mono-normal-500.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Newsreader';font-style:italic;font-weight:300 500;font-display:swap;src:url(/fonts/newsreader-italic-300-500.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Newsreader';font-style:normal;font-weight:300 600;font-display:swap;src:url(/fonts/newsreader-normal-300-600.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+:root{--paper:#f3eee2;--ink:#1c1a16;--soft:#5d574b;--rule:#cfc6b0;--red:#cf3f1a;--code:#ebe4d3;
+ --serif:'Newsreader',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box;margin:0}
+html{background:var(--paper);color:var(--ink);font-family:var(--serif);font-size:19px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:var(--red)}
+a:hover{color:var(--red)}
+.m a,a.m{font-family:var(--mono);text-decoration-color:var(--soft)}
+.m a:hover,a.m:hover{background:var(--ink);color:var(--paper);text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+.m{font-family:var(--mono);font-size:12.5px;line-height:1.7}
+.dim{color:var(--soft)}
+
+header{display:flex;justify-content:space-between;align-items:baseline;padding:30px 0 0}
+/* Wordmark baseline sits at 69.2% of the logo's height; the negative margin lines it up with the nav text. */
+header .logo{--h:34px;line-height:0}
+header .logo img{display:block;height:var(--h);width:auto;margin-bottom:calc(var(--h)*-.3083)}
+header nav{display:flex;gap:22px;font-family:var(--mono);font-size:12.5px}
+header nav a{text-decoration:none;border-bottom:1px solid transparent}
+header nav a:hover{background:none;color:inherit;border-color:var(--red)}
+
+.hero{padding:clamp(64px,11vw,130px) 0 clamp(48px,6vw,80px)}
+.hero .m{margin-bottom:28px}
+h1{font-weight:300;font-size:clamp(42px,7.2vw,96px);line-height:.98;letter-spacing:-.025em;max-width:9.6em;font-variation-settings:"opsz" 72}
+h1 em{font-style:italic;color:var(--red)}
+.cursor{display:inline-block;width:.2em;height:.6em;background:var(--red);margin-left:.08em;vertical-align:-.02em;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.lede{margin-top:34px;max-width:34em;font-size:1.18rem;color:#2c2924}
+
+/* products label */
+.products-label{border-top:1px solid var(--rule);padding-top:22px;margin-bottom:0}
+.products-label b{color:var(--ink);font-weight:500}
+.soon{display:inline-block;border:1px dashed var(--soft);padding:0 7px;font-size:11.5px;font-family:var(--mono);letter-spacing:0}
+h2 .soon{margin-left:.35em;vertical-align:.45em}
+h2 a.pname{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.12em;text-decoration-color:var(--red);padding:0 .04em;margin:0 -.04em}
+h2 a.pname:hover{background:var(--ink);color:var(--paper);text-decoration:none}
+
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:26px;padding-bottom:64px}
+.card{border:1px solid var(--rule);padding:26px 26px 28px;display:flex;flex-direction:column;scroll-margin-top:24px}
+.card .tag{margin-bottom:18px}
+.card h2{font-size:clamp(28px,2.6vw,36px);margin-bottom:8px}
+.card h2 .soon{font-size:11.5px;vertical-align:.55em}
+.card .lic{font-size:12px;color:var(--soft);margin-bottom:18px}
+.card .desc{font-size:1rem;line-height:1.5;margin-bottom:22px}
+.card .links{margin-top:auto}
+
+/* notes */
+.note{display:grid;grid-template-columns:240px 1fr;gap:0 48px;padding:52px 0;border-top:1px solid var(--rule)}
+.margin{font-family:var(--mono);font-size:12px;color:var(--soft);line-height:1.75}
+.margin b{display:block;color:var(--ink);font-weight:500;font-size:12.5px}
+.sketch{display:block;width:100%;max-width:220px;margin-top:22px;overflow:visible}
+.sketch *{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.sketch .red{stroke:var(--red)}
+.sketch text{font-family:var(--mono);font-size:11px;fill:var(--red);stroke:none;transition:opacity .8s 1.6s}
+.js .sketch path,.js .sketch circle{stroke-dasharray:1;stroke-dashoffset:1}
+.js .in .sketch path,.js .in .sketch circle{animation:draw 1.5s cubic-bezier(.5,0,.2,1) forwards;animation-delay:calc(var(--i,0)*.18s)}
+.js .sketch text{opacity:0}.js .in .sketch text{opacity:1}
+@keyframes draw{to{stroke-dashoffset:0}}
+h2{font-weight:400;font-size:clamp(30px,3.6vw,44px);line-height:1.08;letter-spacing:-.018em;margin-bottom:18px}
+.body p{max-width:33em;margin-bottom:1em}
+.body p.fine{font-size:.9rem;color:var(--soft)}
+.kv{display:grid;grid-template-columns:11ch 1fr;gap:0 2ch;margin:22px 0;max-width:36rem;border-top:1px dotted var(--rule);font-size:13px;line-height:1.55}
+.kv dt,.kv dd{padding:7px 0;border-bottom:1px dotted var(--rule);font-family:var(--mono)}
+.kv dt{color:var(--soft)}.kv dd{margin:0}
+.cmd{font-family:var(--mono);font-size:13px;background:var(--code);border-left:3px solid var(--red);padding:12px 16px;margin:20px 0;overflow-x:auto;white-space:pre;max-width:34rem}
+.cmd span{color:var(--soft)}
+.links{display:flex;gap:22px;flex-wrap:wrap}
+
+.contact{padding:60px 0 56px;border-top:1px solid var(--rule)}
+.contact .m{margin-bottom:16px}
+.contact a.big{font-size:clamp(28px,5.4vw,70px);font-weight:300;letter-spacing:-.02em;line-height:1;text-decoration:none;border-bottom:2px solid var(--red);display:inline-block;padding-bottom:4px;overflow-wrap:anywhere}
+.contact a.big:hover{color:var(--red);background:none}
+
+footer{background:var(--ink);color:#d9d3c3;padding:34px 0 44px}
+footer .wrap{display:flex;gap:20px 48px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}
+footer img{height:26px;width:auto;display:block;margin-bottom:18px}
+footer p{max-width:50ch}
+footer .m{color:#a9a392}
+footer a:hover{background:#d9d3c3;color:var(--ink)}
+
+@media (max-width:900px){.cards{grid-template-columns:minmax(0,1fr);gap:18px;padding-bottom:48px}}
+@media (max-width:820px){
+ html{font-size:18px}.wrap{padding:0 22px}
+ .note{grid-template-columns:minmax(0,1fr);gap:0;padding:38px 0}
+ .margin{display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline;margin-bottom:14px}.margin b{display:inline}
+ .sketch{max-width:190px;flex-basis:100%;margin-top:10px}
+ header nav{gap:16px}header nav a:nth-child(n+4){display:none}
+ .kv{grid-template-columns:1fr}.kv dt{border-bottom:0;padding-bottom:0}
+}
+@media (prefers-reduced-motion:reduce){.cursor{animation:none}.sketch path,.sketch circle{stroke-dashoffset:0;animation:none!important}.sketch text{opacity:1;transition:none}}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add("js")</script>
+<div class="wrap">
+<header>
+  <a class="logo" href="/" aria-label="Pullbase, home"><img src="/logo-nav-dark.svg" alt="Pullbase" width="140" height="34"></a>
+  <nav><a href="#kontinuo">kontinuo</a><a href="#agent">agent</a><a href="#tandem">tandem</a><a href="#writing">writing</a><a href="https://github.com/pullbase">github</a></nav>
+</header>
+
+<section class="hero">
+  <p class="m dim">Pullbase Limited · England &amp; Wales</p>
+  <h1>We build tools for people who <em>ship.</em><span class="cursor" aria-hidden="true"></span></h1>
+  <p class="lede">Pullbase is a small software company in England. We make AI and DevOps tools, some of them open source, and we write technical documentation for other people’s products.</p>
+
+</section>
+
+<p class="m dim products-label" id="products">$ <b>ls products/</b></p>
+<div class="cards">
+  <article class="card" id="kontinuo">
+    <p class="tag m dim">kontinuo/ <span>· 0.3</span></p>
+    <h2><a class="pname" href="https://kontinuo.dev">Kontinuo</a></h2>
+    <p class="lic m">Kontinuo Binary License · free to use</p>
+    <p class="desc">You hit the limit in one coding agent and open another. Then you explain the whole job again. Kontinuo saves a short note when the first agent stops, so the next one knows where to start.</p>
+    <div class="links m"><a href="https://kontinuo.dev">kontinuo.dev</a><a href="https://kontinuo.dev/blog/kontinuo-0-3/">the 0.3 note</a></div>
+  </article>
+
+  <article class="card" id="agent">
+    <p class="tag m dim">pullbase-agent/ <span>· open source</span></p>
+    <h2><a class="pname" href="https://github.com/pullbase/pullbase">Pullbase Agent</a></h2>
+    <p class="lic m">Apache 2.0 · written in Go</p>
+    <p class="desc">GitOps for ordinary Linux servers. Write down the packages, services and files you want in YAML, commit it, and an agent on each server pulls it and makes the machine match.</p>
+    <div class="links m"><a href="https://github.com/pullbase/pullbase">source</a><a href="https://docs.pullbase.io">docs</a></div>
+  </article>
+
+  <article class="card" id="tandem">
+    <p class="tag m dim">tandem/ <span>· on the bench</span></p>
+    <h2>Tandem <span class="soon">coming soon</span></h2>
+    <p class="lic m">Built on <a href="https://fx.sh">fx</a>, Vercel Labs’ open-source harness</p>
+    <p class="desc">Our take on agent harnesses: the program that drives a coding agent. It starts in poteto mode by default. It’s an experiment, so we’ll say more once it works.</p>
+  </article>
+</div>
+
+<section class="note" id="writing">
+  <div class="margin"><b>writing.txt</b>For hire</div>
+  <div class="body">
+    <h2>We write documentation.</h2>
+    <p>Docs, guides and architecture write-ups for developer and infrastructure products. We read the code, run the thing, and write what a new engineer needs to know first.</p>
+    <p>Right now we’re writing documentation for a German electricity transmission operator. Our own docs, for <a href="https://docs.pullbase.io">Pullbase Agent</a> and <a href="https://kontinuo.dev/blog/kontinuo-0-3/">Kontinuo</a>, are the best sample we can show.</p>
+  </div>
+</section>
+
+<section class="note" id="open">
+  <div class="margin"><b>git remote -v</b>Open</div>
+  <div class="body">
+    <h2>We build in the open.</h2>
+    <p>Pullbase Agent is Apache 2.0. So are Kontinuo’s note schema and test fixtures, so anyone can build a tool that reads the same note. Everything public is at <a href="https://github.com/pullbase">github.com/pullbase</a>.</p>
+  </div>
+</section>
+
+<section class="contact" id="contact">
+  <p class="m dim">$ mail</p>
+  <a class="big" href="mailto:team@pullbase.io">team@pullbase.io</a>
+</section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <img src="/logo-nav-white.svg" alt="Pullbase" width="107" height="26">
+      <p class="m">© 2026 Pullbase Limited. Registered in England and Wales.<br>No cookies. Visits are counted with Cloudflare Web Analytics, which does not track individuals.</p>
+    </div>
+    <p class="m"><a href="https://github.com/pullbase">github</a> · <a href="https://docs.pullbase.io">docs</a> · <a href="https://kontinuo.dev">kontinuo.dev</a> · <a href="https://x.com/pullbase">x</a> · <a href="https://www.linkedin.com/company/pullbase">linkedin</a></p>
+  </div>
+</footer>
+<script>
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.25});
+document.querySelectorAll('.note').forEach(n=>io.observe(n));
+</script>
+</body>
+</html>
