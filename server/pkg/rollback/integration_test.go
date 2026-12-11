@@ -162,6 +162,89 @@ func TestRollbackIntegration(t *testing.T) {
 		require.True(t, ok)
 		assert.GreaterOrEqual(t, len(commits), 1)
 	})
+
+	// Checks that a rollback updates the environment's deployed commit and the target
+	// commit hash of every server in that environment (and only that environment).
+	t.Run("rollbacks propagate to servers", func(t *testing.T) {
+		// Use a dedicated environment so this subtest doesn't depend on state left by earlier subtests.
+		rbEnv := tdb.CreateTestEnvironment("rollback-propagation-env", "https://github.com/test/propagation.git")
+		otherEnv := tdb.CreateTestEnvironment("other-env", "https://github.com/test/other.git")
+
+		mockGit.On("CommitExists", mock.Anything, rbEnv.RepoURL, "previous456").Return(true, nil)
+		mockGit.On("CheckoutCommit", mock.Anything, rbEnv.RepoURL, "previous456").Return(nil)
+
+		// Servers in the rolled-back environment
+		testServer1 := tdb.CreateTestServer("Integration Test Server 1", rbEnv.ID)
+		testServer2 := tdb.CreateTestServer("Integration Test Server 2", rbEnv.ID)
+		// Server in another environment, which the rollback must not touch
+		untouchedServer := tdb.CreateTestServer("Untouched Server", otherEnv.ID)
+
+		rollbackReq := rollback.RollbackRequest{
+			ToCommit:    "previous456",
+			Reason:      "Integration test rollback",
+			InitiatedBy: "test-user",
+		}
+
+		reqBody, err := json.Marshal(rollbackReq)
+		require.NoError(t, err)
+
+		rollbackURL := "/api/v1/environments/" + strconv.FormatInt(rbEnv.ID, 10) + "/rollback"
+		req := httptest.NewRequest("POST", rollbackURL, bytes.NewReader(reqBody))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusAccepted {
+			t.Logf("Unexpected status code: %d", w.Code)
+			t.Logf("Response body: %s", w.Body.String())
+		}
+		require.Equal(t, http.StatusAccepted, w.Code)
+
+		var response rollback.RollbackResponse
+		err = json.Unmarshal(w.Body.Bytes(), &response)
+		require.NoError(t, err)
+
+		assert.Equal(t, "pending", response.Status)
+		require.Greater(t, response.RollbackID, int64(0))
+
+		// Wait for async rollback to complete using polling
+		tdb.WaitForRollbackCompletion(response.RollbackID)
+
+		statusReq := httptest.NewRequest("GET", "/api/v1/rollbacks/"+strconv.FormatInt(response.RollbackID, 10), nil)
+		statusW := httptest.NewRecorder()
+
+		r.ServeHTTP(statusW, statusReq)
+
+		require.Equal(t, http.StatusOK, statusW.Code)
+
+		var rollbackEvent models.RollbackEvent
+		err = json.Unmarshal(statusW.Body.Bytes(), &rollbackEvent)
+		require.NoError(t, err)
+
+		require.Equal(t, "completed", rollbackEvent.Status)
+
+		// The environment's deployed commit is updated
+		updatedEnv, err := envRepo.GetEnvironment(ctx, rbEnv.ID)
+		require.NoError(t, err)
+		require.NotNil(t, updatedEnv.DeployedCommit)
+		assert.Equal(t, "previous456", *updatedEnv.DeployedCommit)
+
+		// Every server in the environment gets the rollback commit as its target
+		for _, id := range []string{testServer1.ID, testServer2.ID} {
+			srv, err := mainRepo.GetServerByID(ctx, id)
+			require.NoError(t, err)
+			require.NotNil(t, srv)
+			require.NotNil(t, srv.TargetCommitHash, "server %s has no target commit after rollback", id)
+			assert.Equal(t, "previous456", *srv.TargetCommitHash)
+		}
+
+		// Servers in other environments are not affected
+		srv, err := mainRepo.GetServerByID(ctx, untouchedServer.ID)
+		require.NoError(t, err)
+		require.NotNil(t, srv)
+		assert.Nil(t, srv.TargetCommitHash)
+	})
 }
 
 // MockGitMonitor implements the rollback.GitMonitor interface for testing

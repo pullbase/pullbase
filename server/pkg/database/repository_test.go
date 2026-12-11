@@ -820,6 +820,117 @@ func TestRepository_GetEnvironmentCommitHistory(t *testing.T) {
 	assert.Empty(t, emptyCommits, "Expected no commits for non-existent environment")
 }
 
+// TestRepository_UpdateEnvAndServersTargetCommitHash checks the happy path that an environment's deployed commit
+// and its servers' target commits are updated together, and only for that environment, as well as checks for
+// other edge cases
+func TestRepository_UpdateEnvAndServersTargetCommitHash(t *testing.T) {
+	testutil.SkipIfShort(t)
+
+	tdb := setupTestDB(t)
+	repo := tdb.Repository()
+	ctx := tdb.Context()
+
+	// requireEnvCommit asserts the environment's deployed commit (nil means NULL in the DB)
+	requireEnvCommit := func(t *testing.T, envID int64, expected *string) {
+		t.Helper()
+		env, err := repo.GetEnvironment(ctx, envID)
+		require.NoError(t, err, "Failed to get environment %d", envID)
+		require.NotNil(t, env, "Environment %d not found", envID)
+		if expected == nil {
+			assert.Nil(t, env.DeployedCommit, "Expected environment %d to have no deployed commit", envID)
+			return
+		}
+		require.NotNil(t, env.DeployedCommit, "Expected environment %d to have a deployed commit", envID)
+		assert.Equal(t, *expected, *env.DeployedCommit, "Unexpected deployed commit for environment %d", envID)
+	}
+
+	// requireServerTarget asserts the server's target commit hash (nil means NULL in the DB)
+	requireServerTarget := func(t *testing.T, serverID string, expected *string) {
+		t.Helper()
+		srv, err := repo.GetServerByID(ctx, serverID)
+		require.NoError(t, err, "Failed to get server %s", serverID)
+		require.NotNil(t, srv, "Server %s not found", serverID)
+		if expected == nil {
+			assert.Nil(t, srv.TargetCommitHash, "Expected server %s to have no target commit", serverID)
+			return
+		}
+		require.NotNil(t, srv.TargetCommitHash, "Expected server %s to have a target commit", serverID)
+		assert.Equal(t, *expected, *srv.TargetCommitHash, "Unexpected target commit for server %s", serverID)
+	}
+
+	t.Run("updates environment and all its servers only", func(t *testing.T) {
+		// Environment A, the one being updated, with two servers
+		envA, err := repo.CreateEnvironment(ctx, "update-commit-env-a", "https://github.com/test/env-a.git", "main", false)
+		require.NoError(t, err, "Failed to create environment A")
+
+		serverA1, err := repo.CreateServer(ctx, "Update Commit Env A Server 1", envA.ID)
+		require.NoError(t, err, "Failed to create server A1")
+
+		serverA2, err := repo.CreateServer(ctx, "Update Commit Env A Server 2", envA.ID)
+		require.NoError(t, err, "Failed to create server A2")
+
+		// Environment B, which must not be touched. It and its server start on the same commit,
+		// as they would after a real deploy, so any change to either shows up below.
+		envB, err := repo.CreateEnvironment(ctx, "env-b", "https://github.com/test/env-b.git", "main", false)
+		require.NoError(t, err, "Failed to create environment B")
+
+		serverB, err := repo.CreateServer(ctx, "Env B Server", envB.ID)
+		require.NoError(t, err, "Failed to create server B")
+
+		envBCommit := "bbbbbbb1234567"
+		err = repo.UpdateEnvAndServersTargetCommitHash(ctx, envB.ID, envBCommit)
+		require.NoError(t, err, "Failed to set initial commit for environment B and its server")
+
+		newCommit := "aaaaaaa1234567"
+		err = repo.UpdateEnvAndServersTargetCommitHash(ctx, envA.ID, newCommit)
+		require.NoError(t, err, "UpdateEnvAndServersTargetCommitHash failed")
+
+		requireEnvCommit(t, envA.ID, &newCommit)
+		requireServerTarget(t, serverA1.ID, &newCommit)
+		requireServerTarget(t, serverA2.ID, &newCommit)
+
+		requireEnvCommit(t, envB.ID, &envBCommit)
+		requireServerTarget(t, serverB.ID, &envBCommit)
+	})
+
+	t.Run("empty commit hash clears environment and servers to NULL", func(t *testing.T) {
+		env, err := repo.CreateEnvironment(ctx, "env-null-commit", "https://github.com/test/env-empty.git", "main", false)
+		require.NoError(t, err, "Failed to create environment")
+		srv, err := repo.CreateServer(ctx, "Server Null Commit", env.ID)
+		require.NoError(t, err, "Failed to create server")
+
+		// Set a commit first, so the empty update has something to clear
+		initialCommit := "ccccccc1234567"
+		err = repo.UpdateEnvAndServersTargetCommitHash(ctx, env.ID, initialCommit)
+		require.NoError(t, err, "Failed to set initial commit")
+		requireEnvCommit(t, env.ID, &initialCommit)
+		requireServerTarget(t, srv.ID, &initialCommit)
+
+		err = repo.UpdateEnvAndServersTargetCommitHash(ctx, env.ID, "")
+		require.NoError(t, err, "UpdateEnvAndServersTargetCommitHash with empty hash failed")
+
+		requireEnvCommit(t, env.ID, nil)
+		requireServerTarget(t, srv.ID, nil)
+	})
+
+	t.Run("env with no servers updates successfully", func(t *testing.T) {
+		env, err := repo.CreateEnvironment(ctx, "env-no-servers", "https://github.com/test/env-none.git", "main", false)
+		require.NoError(t, err, "Failed to create environment")
+
+		commit := "ddddddd1234567"
+		err = repo.UpdateEnvAndServersTargetCommitHash(ctx, env.ID, commit)
+		require.NoError(t, err, "An environment with no servers should still be updated")
+
+		requireEnvCommit(t, env.ID, &commit)
+	})
+
+	t.Run("non-existent environment returns ErrNotFound", func(t *testing.T) {
+		err := repo.UpdateEnvAndServersTargetCommitHash(ctx, 99999, "eeeeeee1234567")
+		require.Error(t, err, "Expected error when updating non-existent environment")
+		assert.ErrorIs(t, err, db.ErrNotFound, "Expected ErrNotFound when updating non-existent environment")
+	})
+}
+
 func TestRepository_AgentVersionStorage(t *testing.T) {
 	testutil.SkipIfShort(t)
 

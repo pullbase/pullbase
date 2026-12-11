@@ -19,6 +19,7 @@ type Repository interface {
 	GetEnvironmentCommitHistory(ctx context.Context, environmentID int64, limit int) ([]*models.CommitInfo, error)
 	UpdateEnvironmentCommit(ctx context.Context, environmentID int64, commit string) error
 	CreateEvent(ctx context.Context, event *models.Event) error
+	UpdateEnvAndServersTargetCommitHash(ctx context.Context, environmentID int64, commitHash string) error
 }
 
 // GitMonitor defines the interface for git operations needed for rollback
@@ -145,8 +146,7 @@ func (s *Service) executeRollback(ctx context.Context, event *models.RollbackEve
 		return
 	}
 
-	// Update the environment's deployed commit
-	err = s.repo.UpdateEnvironmentCommit(ctx, event.EnvironmentID, event.ToCommit)
+	err = s.repo.UpdateEnvAndServersTargetCommitHash(ctx, event.EnvironmentID, event.ToCommit)
 	if err != nil {
 		s.finalizeRollback(ctx, event.ID, "failed", fmt.Sprintf("Failed to update environment commit: %v", err))
 		return

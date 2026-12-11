@@ -340,6 +340,110 @@ func TestEnvironmentMonitor_WebhookRollbackIntegration(t *testing.T) {
 	}
 }
 
+// TestEnvironmentMonitor_AutoRollbackPropagatesToServers runs an auto-rollback end to end: It checks that 
+// a push whose commit message contains a rollback trigger goes through the real rollback service, and every
+// server in the environment ends up targeting the previous commit again, not just the environment.
+func TestEnvironmentMonitor_AutoRollbackPropagatesToServers(t *testing.T) {
+	tdb := setupTestDatabase(t)
+	ctx := tdb.Context()
+
+	logger := logging.NewLogger(logging.Options{Format: "text", Output: io.Discard})
+
+	encryptionKey := make([]byte, 32)
+	for i := range encryptionKey {
+		encryptionKey[i] = byte(i)
+	}
+
+	envRepo := tdb.EnvironmentRepository()
+	mainRepo := tdb.Repository()
+	router := NewWebhookRouter(logger, nil)
+	webhookManager := NewWebhookManager(router, logger, envRepo)
+	// The real repository, so the push updates real servers' target commits
+	monitor := NewEnvironmentMonitor(webhookManager, logger, encryptionKey, envRepo, mainRepo, &stubInstallationTokenProvider{token: "dummy-token"})
+
+	// The real rollback service; only the GitHub commit check is stubbed out
+	monitor.SetRollbackService(rollback.NewService(mainRepo, &stubRollbackGitMonitor{}, logger))
+
+	const previousCommit = "abc123"
+	const triggerCommit = "def456"
+
+	env := &Environment{
+		Name:           "auto-rollback-env",
+		RepoURL:        "https://github.com/testuser/auto-rollback-repo",
+		Branch:         "main",
+		DeployPath:     "config.yaml",
+		Provider:       ProviderGitHub,
+		InstallationID: 91012,
+		WebhookSecret:  "test-secret",
+		WebhookURL:     "https://example.com/webhooks/github",
+		Status:         string(StatusActive),
+	}
+	require.NoError(t, envRepo.CreateEnvironment(ctx, env))
+
+	// The environment starts deployed at previousCommit, so the push below has a commit to roll back to
+	env.DeployedCommit = stringPtr(previousCommit)
+	require.NoError(t, envRepo.UpdateEnvironment(ctx, env))
+
+	server1 := tdb.CreateTestServer("auto-rollback-server-1", env.ID)
+	server2 := tdb.CreateTestServer("auto-rollback-server-2", env.ID)
+	t.Log(server1.TargetCommitHash)
+	t.Log(server2.TargetCommitHash)
+
+	// A push whose message contains a rollback trigger
+	event := &WebhookEvent{
+		Provider:   ProviderGitHub,
+		EventType:  "push",
+		Repository: env.RepoURL,
+		Branch:     env.Branch,
+		CommitHash: triggerCommit,
+		CommitMsg:  "feat: new feature [ROLLBACK]",
+		Author:     "testuser",
+		Timestamp:  time.Now(),
+	}
+	require.NoError(t, monitor.HandleWebhookEvent(ctx, event))
+
+	// The auto-rollback runs in the background; wait until it has finished
+	var rollbackEvent *models.RollbackEvent
+	testutil.Poll(t, func() (bool, error) {
+		events, err := mainRepo.ListRollbackEvents(ctx, env.ID, 1, 0)
+		if err != nil || len(events) == 0 {
+			return false, err
+		}
+		rollbackEvent = events[0]
+		return rollbackEvent.Status == "completed" || rollbackEvent.Status == "failed", nil
+	}, testutil.PollOptions{Timeout: 10 * time.Second, Interval: 50 * time.Millisecond, Message: "auto-rollback to finish"})
+
+	require.Equal(t, "completed", rollbackEvent.Status, "auto-rollback did not complete")
+	require.Equal(t, previousCommit, rollbackEvent.ToCommit)
+
+	// The environment is back on the previous commit
+	updatedEnv, err := envRepo.GetEnvironment(ctx, env.ID)
+	require.NoError(t, err)
+	require.NotNil(t, updatedEnv.DeployedCommit)
+	require.Equal(t, previousCommit, *updatedEnv.DeployedCommit)
+
+	// Every server in the environment targets the previous commit again, so agents roll back too
+	for _, id := range []string{server1.ID, server2.ID} {
+		srv, err := mainRepo.GetServerByID(ctx, id)
+		require.NoError(t, err)
+		require.NotNil(t, srv)
+		require.NotNil(t, srv.TargetCommitHash, "server %s has no target commit after auto-rollback", id)
+		require.Equal(t, previousCommit, *srv.TargetCommitHash, "server %s did not roll back", id)
+	}
+}
+
+// stubRollbackGitMonitor stands in for the GitHub-backed rollback.GitMonitor: every commit exists
+// and checking one out always succeeds.
+type stubRollbackGitMonitor struct{}
+
+func (s *stubRollbackGitMonitor) CommitExists(ctx context.Context, repoURL, commit string) (bool, error) {
+	return true, nil
+}
+
+func (s *stubRollbackGitMonitor) CheckoutCommit(ctx context.Context, repoURL, commit string) error {
+	return nil
+}
+
 // MockRollbackService is a mock implementation for testing
 var _ rollback.RollbackService = (*MockRollbackService)(nil)
 
