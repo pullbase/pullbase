@@ -386,8 +386,6 @@ func TestEnvironmentMonitor_AutoRollbackPropagatesToServers(t *testing.T) {
 
 	server1 := tdb.CreateTestServer("auto-rollback-server-1", env.ID)
 	server2 := tdb.CreateTestServer("auto-rollback-server-2", env.ID)
-	t.Log(server1.TargetCommitHash)
-	t.Log(server2.TargetCommitHash)
 
 	// A push whose message contains a rollback trigger
 	event := &WebhookEvent{
