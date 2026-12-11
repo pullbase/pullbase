@@ -3,6 +3,7 @@ package rollback
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -70,6 +71,11 @@ func (m *MockRepository) UpdateEnvironmentCommit(ctx context.Context, environmen
 	return args.Error(0)
 }
 
+func (m *MockRepository) UpdateEnvAndServersTargetCommitHash(ctx context.Context, environmentID int64, commitHash string) error {
+	args := m.Called(ctx, environmentID, commitHash)
+	return args.Error(0)
+}
+
 func (m *MockRepository) CreateEvent(ctx context.Context, event *models.Event) error {
 	args := m.Called(ctx, event)
 	return args.Error(0)
@@ -99,6 +105,7 @@ func TestService_InitiateRollback(t *testing.T) {
 		expectError    bool
 		errorMsg       string
 		validateResult func(t *testing.T, repo *MockRepository, git *MockGitMonitor, wg *sync.WaitGroup)
+		async          bool
 	}{
 		{
 			name: "successful rollback",
@@ -123,7 +130,7 @@ func TestService_InitiateRollback(t *testing.T) {
 				}).Return(nil)
 				repo.On("UpdateRollbackEventStatus", mock.Anything, int64(123), "in_progress", (*string)(nil)).Return(nil)
 				git.On("CheckoutCommit", mock.Anything, env.RepoURL, "abc123456789012345678901234567890123456").Return(nil)
-				repo.On("UpdateEnvironmentCommit", mock.Anything, int64(1), "abc123456789012345678901234567890123456").Return(nil)
+				repo.On("UpdateEnvAndServersTargetCommitHash", mock.Anything, int64(1), "abc123456789012345678901234567890123456").Return(nil)
 				repo.On("CreateEvent", mock.Anything, mock.AnythingOfType("*models.Event")).Return(nil)
 				repo.On("UpdateRollbackEventStatus", mock.Anything, int64(123), "completed", (*string)(nil)).Run(func(args mock.Arguments) {
 					wg.Done()
@@ -133,6 +140,7 @@ func TestService_InitiateRollback(t *testing.T) {
 			validateResult: func(t *testing.T, repo *MockRepository, git *MockGitMonitor, wg *sync.WaitGroup) {
 				wg.Wait()
 			},
+			async: true,
 		},
 		{
 			name: "environment not found",
@@ -189,6 +197,52 @@ func TestService_InitiateRollback(t *testing.T) {
 			expectError: true,
 			errorMsg:    "already at commit",
 		},
+		{
+			// The update fails inside the background goroutine, so InitiateRollback itself still
+			// succeeds ("pending"); the failure shows up as a "failed" rollback status.
+			name: "env and servers update fails",
+			request: &RollbackRequest{
+				EnvironmentID: 1,
+				ToCommit:      "abc123456789012345678901234567890123456",
+				Reason:        "Test rollback",
+				InitiatedBy:   "admin",
+			},
+			setupMocks: func(repo *MockRepository, git *MockGitMonitor, wg *sync.WaitGroup) {
+				env := &models.Environment{
+					ID:             1,
+					Name:           "test-env",
+					RepoURL:        "https://github.com/test/config.git",
+					DeployedCommit: stringPtr("def4567890123456789012345678901234567890"),
+				}
+				// Everything up to the env/servers update succeeds
+				repo.On("GetEnvironment", mock.Anything, int64(1)).Return(env, nil)
+				git.On("CommitExists", mock.Anything, env.RepoURL, "abc123456789012345678901234567890123456").Return(true, nil)
+				repo.On("CreateRollbackEvent", mock.Anything, mock.AnythingOfType("*models.RollbackEvent")).Run(func(args mock.Arguments) {
+					event := args.Get(1).(*models.RollbackEvent)
+					event.ID = 123
+				}).Return(nil)
+				repo.On("UpdateRollbackEventStatus", mock.Anything, int64(123), "in_progress", (*string)(nil)).Return(nil)
+				git.On("CheckoutCommit", mock.Anything, env.RepoURL, "abc123456789012345678901234567890123456").Return(nil)
+
+				repo.On("UpdateEnvAndServersTargetCommitHash", mock.Anything, int64(1), "abc123456789012345678901234567890123456").
+					Return(fmt.Errorf("db unavailable"))
+
+				// The rollback is finalized as "failed", with the underlying error in its message.
+				// This is the last call the goroutine makes, so it signals the test to continue.
+				repo.On("UpdateRollbackEventStatus", mock.Anything, int64(123), "failed", mock.MatchedBy(func(msg *string) bool {
+					return msg != nil && strings.Contains(*msg, "db unavailable")
+				})).Run(func(args mock.Arguments) {
+					wg.Done()
+				}).Return(nil)
+			},
+			expectError: false,
+			validateResult: func(t *testing.T, repo *MockRepository, git *MockGitMonitor, wg *sync.WaitGroup) {
+				wg.Wait()
+				// A failed rollback must not log a "rollback_completed" event
+				repo.AssertNotCalled(t, "CreateEvent", mock.Anything, mock.Anything)
+			},
+			async: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -200,13 +254,12 @@ func TestService_InitiateRollback(t *testing.T) {
 			mockGit := new(MockGitMonitor)
 			logger := logging.NewLogger(logging.Options{Format: "text", Output: os.Stdout})
 
+			// Async cases call wg.Done() from the last mock the rollback goroutine hits
 			var wg sync.WaitGroup
-			if tt.name == "successful rollback" {
+			if tt.async {
 				wg.Add(1)
-				tt.setupMocks(mockRepo, mockGit, &wg)
-			} else {
-				tt.setupMocks(mockRepo, mockGit, nil)
 			}
+			tt.setupMocks(mockRepo, mockGit, &wg)
 
 			service := NewService(mockRepo, mockGit, logger)
 			response, err := service.InitiateRollback(context.Background(), tt.request)
@@ -222,12 +275,9 @@ func TestService_InitiateRollback(t *testing.T) {
 				assert.Greater(t, response.RollbackID, int64(0))
 			}
 
+			// Only async cases set validateResult; the synchronous error cases leave it nil
 			if tt.validateResult != nil {
-				if tt.name == "successful rollback" {
-					tt.validateResult(t, mockRepo, mockGit, &wg)
-				} else {
-					tt.validateResult(t, mockRepo, mockGit, nil)
-				}
+				tt.validateResult(t, mockRepo, mockGit, &wg)
 			}
 
 			mockRepo.AssertExpectations(t)

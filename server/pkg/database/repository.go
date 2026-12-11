@@ -211,6 +211,53 @@ func (r *Repository) GetServerByName(ctx context.Context, name string) (*models.
 	return &server, nil
 }
 
+// UpdateEnvAndServersTargetCommitHash sets an environment's deployed commit and the target commit
+// hash of all its servers in one transaction, so agents pick up the change. An empty commitHash
+// stores NULL in both tables. Returns ErrNotFound if the environment doesn't exist.
+func (r *Repository) UpdateEnvAndServersTargetCommitHash(ctx context.Context, environmentID int64, commitHash string) error {
+	// Allow empty commitHash
+	var sqlCommitHash sql.NullString
+	if commitHash != "" {
+		sqlCommitHash = sql.NullString{String: commitHash, Valid: true}
+	} else {
+		sqlCommitHash = sql.NullString{Valid: false} // Set to NULL in DB if empty string provided
+	}
+
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to start transaction to update commit for environment %d: %w", environmentID, err)
+	}
+	// No-op once the transaction is committed
+	defer tx.Rollback()
+
+	query := `UPDATE environments SET deployed_commit = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`
+	result, err := tx.ExecContext(ctx, query, sqlCommitHash, environmentID)
+	if err != nil {
+		return fmt.Errorf("failed to update deployed commit for environment %d: %w", environmentID, err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected updating environment %d: %w", environmentID, err)
+	}
+	if rowsAffected == 0 {
+		return fmt.Errorf("environment with id %d not found for updating commit: %w", environmentID, ErrNotFound)
+	}
+
+	// An environment with no servers is valid, so zero affected rows here is not an error
+	query = `UPDATE servers SET target_commit_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE environment_id = $2`
+	if _, err := tx.ExecContext(ctx, query, sqlCommitHash, environmentID); err != nil {
+		return fmt.Errorf("failed to update target commit hash for servers in environment %d: %w", environmentID, err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit commit-hash update for environment %d: %w", environmentID, err)
+	}
+
+	logging.Debug("updated environment and servers target commit hash", "environment_id", environmentID, "commit_hash", commitHash)
+	return nil
+}
+
 // UpdateTargetCommitHash updates the target commit hash for a server specified by name.
 func (r *Repository) UpdateTargetCommitHash(ctx context.Context, serverName, commitHash string) error {
 	// Allow empty commitHash
