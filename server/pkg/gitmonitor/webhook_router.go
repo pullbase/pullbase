@@ -205,35 +205,3 @@ func (wm *WebhookManager) updateStatus(environmentID int64, provider Provider, s
 		Error:         error,
 	}
 }
-
-// HandleWebhookEvent handles a webhook event and updates status
-func (wm *WebhookManager) HandleWebhookEvent(ctx context.Context, event *WebhookEvent) error {
-	branch := event.Branch
-	if branch == "" {
-		branch = "main"
-	}
-
-	env, err := wm.repo.GetEnvironmentByRepoURLAndBranch(ctx, event.Repository, branch)
-	if err != nil {
-		return fmt.Errorf("failed to find environment for repository %s (branch %s): %w", event.Repository, branch, err)
-	}
-
-	if env == nil {
-		wm.logger.Warn("No environment found for repository",
-			"repository", event.Repository)
-		return fmt.Errorf("no environment found for repository %s and branch %s", event.Repository, branch)
-	}
-
-	wm.logger.Info("Processing webhook event",
-		"provider", event.Provider,
-		"repository", event.Repository,
-		"branch", branch,
-		"environment_id", env.ID,
-		"commit", event.CommitHash,
-		"branch", event.Branch)
-
-	// TODO: Trigger deployment or rollback logic based on event
-	// This will integrate with the rollback service
-
-	return nil
-}
