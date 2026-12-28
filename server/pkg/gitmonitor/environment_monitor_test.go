@@ -60,7 +60,7 @@ func TestEnvironmentMonitor_AddEnvironment(t *testing.T) {
 
 	repo := tdb.EnvironmentRepository()
 	mockServerRepo := &MockServerRepository{}
-	router := NewWebhookRouter(logger, nil)
+	router := NewWebhookRouter()
 	webhookManager := NewWebhookManager(router, logger, repo)
 	monitor := NewEnvironmentMonitor(webhookManager, logger, encryptionKey, repo, mockServerRepo, &stubInstallationTokenProvider{token: "dummy-token"})
 
@@ -106,7 +106,7 @@ func TestEnvironmentMonitor_Encryption(t *testing.T) {
 
 	logger := logging.NewLogger(logging.Options{Format: "text", Output: io.Discard})
 	repo := tdb.EnvironmentRepository()
-	router := NewWebhookRouter(logger, nil)
+	router := NewWebhookRouter()
 	webhookManager := NewWebhookManager(router, logger, repo)
 	mockServerRepo := &MockServerRepository{}
 
@@ -250,7 +250,7 @@ func TestWebhookStatus_UpdateStatus(t *testing.T) {
 
 	logger := logging.NewLogger(logging.Options{Format: "text", Output: io.Discard})
 	repo := tdb.EnvironmentRepository()
-	router := NewWebhookRouter(logger, nil)
+	router := NewWebhookRouter()
 	webhookManager := NewWebhookManager(router, logger, repo)
 
 	webhookManager.updateStatus(1, ProviderGitHub, "active", "")
@@ -274,7 +274,7 @@ func TestEnvironmentMonitor_WebhookRollbackIntegration(t *testing.T) {
 
 	repo := tdb.EnvironmentRepository()
 	mockServerRepo := &MockServerRepository{}
-	router := NewWebhookRouter(logger, nil)
+	router := NewWebhookRouter()
 	webhookManager := NewWebhookManager(router, logger, repo)
 	monitor := NewEnvironmentMonitor(webhookManager, logger, encryptionKey, repo, mockServerRepo, &stubInstallationTokenProvider{token: "dummy-token"})
 

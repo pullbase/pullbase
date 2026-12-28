@@ -3,9 +3,6 @@ package gitmonitor
 import (
 	"context"
 	"fmt"
-	"io"
-	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -13,27 +10,17 @@ import (
 	"github.com/pullbase/pullbase/server/pkg/logging"
 )
 
-// WebhookRouter handles incoming webhooks from Git providers
+// WebhookRouter is a registry of Git providers. WebhookManager uses it to look
+// up the provider when registering and unregistering webhooks.
 type WebhookRouter struct {
 	providers map[Provider]GitProvider
-	handlers  map[Provider]WebhookHandler
-	logger    *logging.Logger
-	monitor   *EnvironmentMonitor
 	mu        sync.RWMutex
 }
 
-// WebhookHandler processes webhook events
-type WebhookHandler interface {
-	HandleWebhook(ctx context.Context, event *WebhookEvent) error
-}
-
 // NewWebhookRouter creates a new webhook router
-func NewWebhookRouter(logger *logging.Logger, monitor *EnvironmentMonitor) *WebhookRouter {
+func NewWebhookRouter() *WebhookRouter {
 	router := &WebhookRouter{
 		providers: make(map[Provider]GitProvider),
-		handlers:  make(map[Provider]WebhookHandler),
-		logger:    logger,
-		monitor:   monitor,
 	}
 
 	// Register default provider (GitHub only)
@@ -47,154 +34,6 @@ func (wr *WebhookRouter) RegisterProvider(provider Provider, gitProvider GitProv
 	wr.mu.Lock()
 	defer wr.mu.Unlock()
 	wr.providers[provider] = gitProvider
-}
-
-// RegisterHandler registers a webhook handler for a provider
-func (wr *WebhookRouter) RegisterHandler(provider Provider, handler WebhookHandler) {
-	wr.mu.Lock()
-	defer wr.mu.Unlock()
-	wr.handlers[provider] = handler
-}
-
-// SetMonitor sets the environment monitor for the webhook router
-func (wr *WebhookRouter) SetMonitor(monitor *EnvironmentMonitor) {
-	wr.mu.Lock()
-	defer wr.mu.Unlock()
-	wr.monitor = monitor
-}
-
-// HandleWebhook handles incoming webhook requests
-func (wr *WebhookRouter) HandleWebhook(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	pathParts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if len(pathParts) != 2 || pathParts[0] != "webhooks" {
-		http.Error(w, "Invalid webhook path", http.StatusBadRequest)
-		return
-	}
-
-	providerStr := pathParts[1]
-	provider := Provider(providerStr)
-
-	wr.mu.RLock()
-	gitProvider, exists := wr.providers[provider]
-	handler, handlerExists := wr.handlers[provider]
-	wr.mu.RUnlock()
-
-	if !exists {
-		wr.logger.Error("Unknown provider", "provider", provider)
-		http.Error(w, "Unknown provider", http.StatusBadRequest)
-		return
-	}
-
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		wr.logger.Error("Failed to read request body", "error", err)
-		http.Error(w, "Failed to read request body", http.StatusBadRequest)
-		return
-	}
-	defer r.Body.Close()
-
-	// Validate webhook signature
-	signature := r.Header.Get("X-Hub-Signature-256")
-	if signature == "" {
-		signature = r.Header.Get("X-Hub-Signature")
-	}
-
-	// Parse webhook event first to get repository URL
-	event, err := gitProvider.ParseWebhook(body)
-	if err != nil {
-		wr.logger.Error("Failed to parse webhook",
-			"provider", provider,
-			"error", err)
-		http.Error(w, "Failed to parse webhook", http.StatusBadRequest)
-		return
-	}
-
-	branch := event.Branch
-	if branch == "" {
-		branch = "main"
-	}
-
-	// Find environment by repository URL and branch to get the webhook secret
-	env, err := wr.monitor.repo.GetEnvironmentByRepoURLAndBranch(ctx, event.Repository, branch)
-	if err != nil {
-		wr.logger.Error("Failed to find environment for repository",
-			"repository", event.Repository,
-			"branch", branch,
-			"error", err)
-		http.Error(w, "Repository not found", http.StatusNotFound)
-		return
-	}
-
-	if env == nil {
-		wr.logger.Warn("No environment found for repository and branch",
-			"repository", event.Repository,
-			"branch", branch)
-		http.Error(w, "Repository not found", http.StatusNotFound)
-		return
-	}
-
-	if env.Branch != branch {
-		wr.logger.Info("Webhook branch does not match environment branch, ignoring",
-			"environment_id", env.ID,
-			"expected_branch", env.Branch,
-			"event_branch", branch)
-		http.Error(w, "Branch mismatch", http.StatusAccepted)
-		return
-	}
-
-	if event.Branch == "" {
-		event.Branch = branch
-	}
-
-	// Decrypt webhook secret for signature validation
-	decryptedSecret, err := wr.monitor.decryptSecret(env.WebhookSecret)
-	if err != nil {
-		wr.logger.Error("Failed to decrypt webhook secret",
-			"environment_id", env.ID,
-			"error", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	if err := gitProvider.ValidateSignature(body, signature, decryptedSecret); err != nil {
-		wr.logger.Error("Signature validation failed",
-			"provider", provider,
-			"environment_id", env.ID,
-			"error", err,
-			"signature", signature)
-		http.Error(w, "Signature validation failed", http.StatusUnauthorized)
-		return
-	}
-
-	// Log webhook event
-	wr.logger.Info("Webhook received",
-		"provider", provider,
-		"environment_id", env.ID,
-		"event_type", event.EventType,
-		"repository", event.Repository,
-		"branch", event.Branch,
-		"commit", event.CommitHash,
-		"author", event.Author)
-
-	// Handle webhook event
-	if handlerExists {
-		if err := handler.HandleWebhook(ctx, event); err != nil {
-			wr.logger.Error("Failed to handle webhook",
-				"provider", provider,
-				"environment_id", env.ID,
-				"error", err)
-			http.Error(w, "Failed to handle webhook", http.StatusInternalServerError)
-			return
-		}
-	} else {
-		wr.logger.Warn("No handler registered for provider", "provider", provider)
-	}
-
-	// Return success
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Webhook processed successfully"))
 }
 
 // WebhookStatus represents the status of a webhook
@@ -365,36 +204,4 @@ func (wm *WebhookManager) updateStatus(environmentID int64, provider Provider, s
 		LastWebhookAt: now,
 		Error:         error,
 	}
-}
-
-// HandleWebhookEvent handles a webhook event and updates status
-func (wm *WebhookManager) HandleWebhookEvent(ctx context.Context, event *WebhookEvent) error {
-	branch := event.Branch
-	if branch == "" {
-		branch = "main"
-	}
-
-	env, err := wm.repo.GetEnvironmentByRepoURLAndBranch(ctx, event.Repository, branch)
-	if err != nil {
-		return fmt.Errorf("failed to find environment for repository %s (branch %s): %w", event.Repository, branch, err)
-	}
-
-	if env == nil {
-		wm.logger.Warn("No environment found for repository",
-			"repository", event.Repository)
-		return fmt.Errorf("no environment found for repository %s and branch %s", event.Repository, branch)
-	}
-
-	wm.logger.Info("Processing webhook event",
-		"provider", event.Provider,
-		"repository", event.Repository,
-		"branch", branch,
-		"environment_id", env.ID,
-		"commit", event.CommitHash,
-		"branch", event.Branch)
-
-	// TODO: Trigger deployment or rollback logic based on event
-	// This will integrate with the rollback service
-
-	return nil
 }

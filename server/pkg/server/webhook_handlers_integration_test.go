@@ -53,10 +53,9 @@ func setupWebhookHandler(t *testing.T) (*server.WebhookHandlers, *recordingServe
 	logger := logging.NewLogger(logging.Options{Format: "text", Output: io.Discard})
 
 	recordingRepo := &recordingServerRepo{}
-	router := gitmonitor.NewWebhookRouter(logger, nil)
+	router := gitmonitor.NewWebhookRouter()
 	webhookManager := gitmonitor.NewWebhookManager(router, logger, envRepo)
 	monitor := gitmonitor.NewEnvironmentMonitor(webhookManager, logger, encryptionKey, envRepo, recordingRepo, nil)
-	router.SetMonitor(monitor)
 	monitor.RegisterProvider(gitmonitor.ProviderGitHub, gitmonitor.NewGitHubProvider())
 
 	secret := "webhook-secret-value"

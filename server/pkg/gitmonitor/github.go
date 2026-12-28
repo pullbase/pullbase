@@ -58,7 +58,15 @@ type GitHubAPIError struct {
 	Message string `json:"message"`
 }
 
+// ValidateSignature checks a GitHub X-Hub-Signature-256 header against the
+// HMAC-SHA256 of payload, comparing in constant time.
 func (g *GitHubProvider) ValidateSignature(payload []byte, signature string, secret string) error {
+	// Anyone can compute an HMAC with an empty key, so an empty secret would
+	// accept forged signatures.
+	if secret == "" {
+		return fmt.Errorf("webhook secret is empty")
+	}
+
 	if !strings.HasPrefix(signature, "sha256=") {
 		return fmt.Errorf("invalid signature format")
 	}
@@ -69,7 +77,7 @@ func (g *GitHubProvider) ValidateSignature(payload []byte, signature string, sec
 	h.Write(payload)
 	actualSignature := hex.EncodeToString(h.Sum(nil))
 
-	if expectedSignature != actualSignature {
+	if !hmac.Equal([]byte(actualSignature), []byte(expectedSignature)) {
 		return fmt.Errorf("signature validation failed")
 	}
 
