@@ -45,7 +45,7 @@ func TestGitHubProvider_ValidateSignature(t *testing.T) {
 		},
 		{
 			// Test vector from GitHub's "Validating webhook deliveries" docs; guards
-			// against the test helper (signGithub) and the implementation sharing the same bug.
+			// against the test helper (signGitHub) and the implementation sharing the same bug.
 			name:      "GitHub documented test vector",
 			payload:   []byte("Hello, World!"),
 			signature: "sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17",
