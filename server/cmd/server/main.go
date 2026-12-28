@@ -278,14 +278,11 @@ func main() {
 		}
 		installationTokenProvider = githubClient
 
-		webhookRouter := gitmonitor.NewWebhookRouter(logger, nil)
+		webhookRouter := gitmonitor.NewWebhookRouter()
 		webhookManager := gitmonitor.NewWebhookManager(webhookRouter, logger, envRepo)
 
 		environmentMonitor = gitmonitor.NewEnvironmentMonitor(webhookManager, logger, encryptionKey, envRepo, repo, installationTokenProvider)
 		environmentMonitor.RegisterProvider(gitmonitor.ProviderGitHub, gitmonitor.NewGitHubProvider())
-
-		webhookRouter.SetMonitor(environmentMonitor)
-		webhookRouter.RegisterHandler(gitmonitor.ProviderGitHub, environmentMonitor)
 
 		if err := environmentMonitor.LoadEnvironmentsFromDatabase(dbCtx); err != nil {
 			logging.Warn("failed to load environments from database", "error", err)

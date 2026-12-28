@@ -2,9 +2,6 @@ package server
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -166,18 +163,12 @@ func (h *WebhookHandlers) HandleWebhook(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Validate webhook signature
+	// TODO: If Gitlab support arrives, passing the http headers to gitProvider.ValidateSignature
+	// allows this function to be provider agnostic, as it is currently github-specific
 	signature := r.Header.Get("X-Hub-Signature-256")
-	if signature == "" || decryptedSecret == "" {
-		http.Error(w, "Invalid signature", http.StatusUnauthorized)
-		return
-	}
 
-	mac := hmac.New(sha256.New, []byte(decryptedSecret))
-	mac.Write(body)
-	expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-
-	if !hmac.Equal([]byte(signature), []byte(expected)) {
-		h.logger.Warn("Invalid webhook signature", "provider", provider, "repo", repoURL)
+	if err := gitProvider.ValidateSignature(body, signature, decryptedSecret); err != nil {
+		h.logger.Warn("Invalid webhook signature", "provider", provider, "repo", repoURL, "error", err)
 		http.Error(w, "Invalid signature", http.StatusUnauthorized)
 		return
 	}

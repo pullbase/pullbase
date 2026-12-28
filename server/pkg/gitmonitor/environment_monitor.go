@@ -670,8 +670,3 @@ func (em *EnvironmentMonitor) StartRetryWorker(ctx context.Context) {
 		}
 	}
 }
-
-// HandleWebhook implements the WebhookHandler interface
-func (em *EnvironmentMonitor) HandleWebhook(ctx context.Context, event *WebhookEvent) error {
-	return em.HandleWebhookEvent(ctx, event)
-}
